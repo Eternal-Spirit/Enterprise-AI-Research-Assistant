@@ -1,0 +1,219 @@
+"""
+app/agents/writer.py
+
+Grounded answer synthesis agent with inline source citation.
+
+The Writer is called by ResearchPipeline after retrieval. It receives the
+user's question and the retrieved documents and produces a structured answer
+with [Source N] inline citations and a self-assessed confidence score.
+
+If the Critic rejects the initial draft, ResearchPipeline calls redraft()
+with the Critic's feedback to produce an improved answer. The Writer never
+calls the Critic itself — that dependency flows through the pipeline only.
+
+Key design decisions:
+  - Uses get_llm(ModelRole.WRITER) — model name/temperature never appears here.
+  - WriterOutput is a typed dataclass consumed by Critic and PipelineResult.
+  - Context is formatted with numbered [Source N] headers so the LLM can
+    produce citations that survive the Critic's grounding check.
+  - Bounded context (MAX_CONTEXT_CHARS) prevents prompt overflow on local LLMs.
+  - Defensive JSON parsing + graceful fallback (raw text as answer) so the
+    pipeline never hard-fails due to formatting issues.
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+from typing import List, Optional
+
+from langchain_core.documents import Document
+
+from app.models.llm import LLM, ModelRole, get_llm
+from app.utils.helpers import parse_json_response
+from app.utils.prompts import build_writer_prompt, build_writer_redraft_prompt
+
+logger = logging.getLogger(__name__)
+
+# Cap total context characters fed to the Writer. Local LLMs have limited
+# context windows; exceeding them causes silent truncation or errors.
+_MAX_CONTEXT_CHARS = 12_000
+
+
+@dataclass
+class WriterOutput:
+    """
+    Structured answer from the Writer agent.
+
+    Fields:
+        answer:     Full answer with [Source N] inline citations.
+        sources:    List of source descriptions ("Source N: path — what was used").
+        confidence: Writer's self-assessed confidence that the context fully
+                    answers the question. 0.0 = irrelevant context, 1.0 = perfect.
+    """
+    answer: str
+    sources: List[str] = field(default_factory=list)
+    confidence: float = 0.5
+
+
+def _format_context(documents: List[Document]) -> str:
+    """
+    Format retrieved documents for the Writer's prompt with numbered [Source N]
+    headers so the LLM can produce verifiable inline citations.
+    """
+    parts: List[str] = []
+    for i, doc in enumerate(documents, start=1):
+        source = doc.metadata.get("source", "unknown")
+        page = doc.metadata.get("page")
+        page_str = f" (page {page})" if page is not None else ""
+        header = f"[Source {i}] {source}{page_str}"
+        parts.append(f"{header}\n{doc.page_content}")
+    return "\n\n---\n\n".join(parts)
+
+
+def _parse_writer_output(raw: str) -> WriterOutput:
+    """
+    Parse JSON from a Writer LLM response.
+
+    Fallback strategy on any parse failure: treat the entire raw response as
+    the answer text (better than crashing), assign empty sources, low confidence.
+    """
+    parsed = parse_json_response(raw)
+    if parsed:
+        answer = str(parsed.get("answer", "")).strip()
+        sources = [str(s).strip() for s in parsed.get("sources", []) if str(s).strip()]
+        try:
+            confidence = float(parsed.get("confidence", 0.5))
+            confidence = max(0.0, min(1.0, confidence))
+        except (TypeError, ValueError):
+            confidence = 0.5
+
+        if answer:
+            return WriterOutput(answer=answer, sources=sources, confidence=confidence)
+
+    # JSON parse failed — use the raw response as the answer.
+    logger.warning(
+        "Writer: could not parse JSON response; using raw text as answer. "
+        "Raw (first 200 chars): %r",
+        raw[:200],
+    )
+    return WriterOutput(
+        answer=raw.strip() or "Unable to generate an answer from the retrieved context.",
+        sources=[],
+        confidence=0.3,
+    )
+
+
+class Writer:
+    """
+    Synthesizes grounded, citation-aware research answers from retrieved documents.
+
+    Responsibilities:
+      - draft():   Produce an initial answer from retrieved docs.
+      - redraft():  Revise a rejected answer using Critic feedback.
+
+    The Writer never hallucinate facts not present in the context — its prompt
+    explicitly forbids outside knowledge. The Critic independently verifies this.
+
+    Usage:
+        writer = Writer()
+        output = writer.draft(question, documents)
+        if not approved:
+            revised = writer.redraft(question, documents, critic_feedback)
+    """
+
+    def __init__(self, llm: Optional[LLM] = None) -> None:
+        self.llm = llm or get_llm(ModelRole.WRITER)
+
+    def draft(self, question: str, documents: List[Document]) -> WriterOutput:
+        """
+        Generate an initial grounded answer from retrieved documents.
+
+        Args:
+            question:  The user's original question.
+            documents: Retrieved (and optionally reranked) documents.
+
+        Returns:
+            WriterOutput with answer, source citations, and confidence score.
+        """
+        if not documents:
+            logger.warning("Writer.draft(): called with empty documents list.")
+            return WriterOutput(
+                answer="No relevant context was retrieved to answer this question.",
+                sources=[],
+                confidence=0.0,
+            )
+
+        context = _format_context(documents)
+        if len(context) > _MAX_CONTEXT_CHARS:
+            logger.debug(
+                "Writer: context truncated from %d to %d chars.", len(context), _MAX_CONTEXT_CHARS
+            )
+            context = context[:_MAX_CONTEXT_CHARS] + "\n\n…[context truncated for length]"
+
+        prompt = build_writer_prompt(question=question, context=context)
+
+        try:
+            raw = self.llm.complete(prompt)
+        except Exception as exc:
+            logger.error("Writer.draft() LLM call failed (%s).", exc)
+            return WriterOutput(
+                answer="An error occurred while generating the answer. Please try again.",
+                sources=[],
+                confidence=0.0,
+            )
+
+        logger.debug("Writer draft raw (first 300 chars): %r", raw[:300])
+        return _parse_writer_output(raw)
+
+    def redraft(
+        self,
+        question: str,
+        documents: List[Document],
+        feedback: str,
+    ) -> WriterOutput:
+        """
+        Revise a previously rejected answer based on Critic feedback.
+
+        The same retrieved documents are reused (retrieval is not re-run),
+        but the Critic's specific issues and rewrite instructions are included
+        in the prompt to guide the revision.
+
+        Args:
+            question:  The user's original question.
+            documents: The same documents used in the original draft.
+            feedback:  Specific rewrite instructions from the Critic.
+
+        Returns:
+            Revised WriterOutput (typically with higher Critic score).
+        """
+        if not documents:
+            logger.warning("Writer.redraft(): called with empty documents list.")
+            return WriterOutput(
+                answer="No relevant context was retrieved to answer this question.",
+                sources=[],
+                confidence=0.0,
+            )
+
+        context = _format_context(documents)
+        if len(context) > _MAX_CONTEXT_CHARS:
+            context = context[:_MAX_CONTEXT_CHARS] + "\n\n…[context truncated for length]"
+
+        prompt = build_writer_redraft_prompt(
+            question=question,
+            context=context,
+            feedback=feedback,
+        )
+
+        try:
+            raw = self.llm.complete(prompt)
+        except Exception as exc:
+            logger.error("Writer.redraft() LLM call failed (%s).", exc)
+            return WriterOutput(
+                answer="An error occurred during answer revision. Please try again.",
+                sources=[],
+                confidence=0.0,
+            )
+
+        logger.debug("Writer redraft raw (first 300 chars): %r", raw[:300])
+        return _parse_writer_output(raw)
