@@ -170,18 +170,18 @@ Instructions
 9. Confidence: 1.0 = context perfectly answers every part; 0.0 = context is entirely irrelevant.
 
 10. First output your complete markdown answer.
-11. Then output exactly `---METADATA---` on a new line.
-12. Finally, output a JSON object with your sources and confidence.
+11. Then output your sources and confidence wrapped in <metadata> tags as a JSON object.
 
 Example format:
 <your markdown answer here>
----METADATA---
+<metadata>
 {{
   "sources": [
     "<Source 1: filename — brief description of what was used>"
   ],
   "confidence": <float 0.0 to 1.0>
-}}"""
+}}
+</metadata>"""
 
 WRITER_REDRAFT_PROMPT = """\
 Question: {question}
@@ -205,18 +205,18 @@ Instructions
 5. Directly address each specific issue in the feedback.
 
 6. First output your revised markdown answer.
-7. Then output exactly `---METADATA---` on a new line.
-8. Finally, output a JSON object with your sources and confidence.
+7. Then output your sources and confidence wrapped in <metadata> tags as a JSON object.
 
 Example format:
 <your markdown answer here>
----METADATA---
+<metadata>
 {{
   "sources": [
     "<Source 1: filename — brief description>"
   ],
   "confidence": <float 0.0 to 1.0>
-}}"""
+}}
+</metadata>"""
 
 
 # ---------------------------------------------------------------------------

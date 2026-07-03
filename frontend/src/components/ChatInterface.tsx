@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Send, Cpu, Paperclip, Loader2 } from 'lucide-react';
+import { Send, Cpu, Paperclip, Loader2, Square } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import MessageBubble, { type MessagePayload } from './MessageBubble';
 
@@ -22,6 +22,7 @@ export default function ChatInterface() {
   
   const endOfMessagesRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // Auto-scroll to bottom
   useEffect(() => {
@@ -31,18 +32,22 @@ export default function ChatInterface() {
   const handleSend = async () => {
     if (!input.trim() || isLoading) return;
 
-    const userMsg: MessagePayload = { role: 'user', text: input };
+    const query = input;
+    const userMsg: MessagePayload = { role: 'user', text: query };
     setMessages(prev => [...prev, userMsg]);
     setInput('');
     setIsLoading(true);
     setThinkingStage('planning');
     setStreamingText('');
 
+    abortControllerRef.current = new AbortController();
+
     try {
       const res = await fetch('http://localhost:8000/api/ask/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: userMsg.text, strategy })
+        body: JSON.stringify({ question: query, strategy, top_k: 3 }),
+        signal: abortControllerRef.current.signal
       });
 
       if (!res.ok || !res.body) throw new Error('API Error');
@@ -97,13 +102,31 @@ export default function ChatInterface() {
           }
         }
       }
-    } catch (err) {
-      console.error(err);
-      setMessages(prev => [...prev, { role: 'ai', text: 'Sorry, I encountered an error communicating with the backend.' }]);
-      setThinkingStage(null);
+    } catch (err: any) {
+      if (err.name === 'AbortError') {
+        setMessages(prev => [
+          ...prev, 
+          { 
+            role: 'ai', 
+            text: streamingText ? (streamingText + '\n\n*(Stopped by user)*') : '*(Stopped by user)*' 
+          }
+        ]);
+        setThinkingStage(null);
+        setStreamingText('');
+      } else {
+        console.error(err);
+        setMessages(prev => [...prev, { role: 'ai', text: 'Sorry, I encountered an error communicating with the backend.' }]);
+      }
     } finally {
       setIsLoading(false);
       setThinkingStage(null);
+      abortControllerRef.current = null;
+    }
+  };
+
+  const handleStop = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
     }
   };
 
@@ -138,13 +161,6 @@ export default function ChatInterface() {
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
     }
   };
 
@@ -237,16 +253,24 @@ export default function ChatInterface() {
             placeholder="Ask a question or upload a PDF..."
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
+            onKeyDown={e => e.key === 'Enter' && !e.shiftKey && !isLoading && input.trim() && (e.preventDefault(), handleSend())}
+            disabled={isLoading}
             rows={1}
           />
-          <button 
-            className="send-btn" 
-            onClick={handleSend}
-            disabled={!input.trim() || isLoading}
-          >
-            <Send size={18} />
-          </button>
+          
+          {isLoading ? (
+            <button className="send-btn stop-btn" onClick={handleStop} title="Stop Generating">
+              <Square size={18} fill="currentColor" />
+            </button>
+          ) : (
+            <button 
+              className="send-btn" 
+              onClick={() => handleSend()} 
+              disabled={!input.trim()}
+            >
+              <Send size={18} />
+            </button>
+          )}
         </div>
       </div>
 

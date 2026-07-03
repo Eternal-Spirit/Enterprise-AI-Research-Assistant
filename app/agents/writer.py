@@ -73,18 +73,26 @@ def _format_context(documents: List[Document]) -> str:
 
 def _parse_writer_output(raw: str) -> WriterOutput:
     """
-    Parse format from a Writer LLM response (markdown + ---METADATA--- + JSON).
+    Parse format from a Writer LLM response (markdown + <metadata> + JSON).
 
     Fallback strategy on any parse failure: treat the entire raw response as
     the answer text (better than crashing), assign empty sources, low confidence.
     """
+    import re
     answer_part = raw
     metadata_part = ""
 
-    if "---METADATA---" in raw:
-        parts = raw.split("---METADATA---", 1)
-        answer_part = parts[0].strip()
-        metadata_part = parts[1].strip()
+    # Look for <metadata>...</metadata> block (case insensitive, dot matches newline)
+    match = re.search(r'<metadata>(.*?)</metadata>', raw, re.DOTALL | re.IGNORECASE)
+    if match:
+        metadata_part = match.group(1).strip()
+        answer_part = raw[:match.start()].strip()
+    elif "<metadata>" in raw.lower():
+        # Fallback if closing tag is missing
+        parts = re.split(r'<metadata>', raw, maxsplit=1, flags=re.IGNORECASE)
+        if len(parts) > 1:
+            answer_part = parts[0].strip()
+            metadata_part = parts[1].strip()
 
     # Try parsing metadata if it exists, or try parsing the whole raw string 
     # if it happens to be valid JSON (fallback)
@@ -257,19 +265,34 @@ class Writer:
 
         raw = ""
         is_metadata = False
+        delimiter = "<metadata>"
+        buffer = ""
+        
         try:
             for chunk in self.llm.stream(prompt):
                 raw += chunk
-                
-                # Only stream out chunks if we haven't hit the metadata delimiter yet
-                if "---METADATA---" in raw:
-                    if not is_metadata:
-                        is_metadata = True
-                        # Send anything before the delimiter that hasn't been sent? 
-                        # To keep it simple, we just stop emitting chunks.
-                elif on_token and not is_metadata:
-                    on_token(chunk)
+                if is_metadata:
+                    continue
                     
+                buffer += chunk
+                
+                # Check if the buffer contains the start tag
+                if delimiter in buffer.lower():
+                    is_metadata = True
+                    continue
+                
+                # Hold enough characters to prevent yielding a partial tag
+                if len(buffer) > len(delimiter):
+                    safe_part = buffer[:-len(delimiter)]
+                    buffer = buffer[-len(delimiter):]
+                    if on_token:
+                        on_token(safe_part)
+                        import time
+                        time.sleep(0.01)  # Ensure React has time to render, even on cache hits
+                        
+            if not is_metadata and on_token and buffer:
+                on_token(buffer)
+                
         except Exception as exc:
             logger.error("Writer.stream_draft() LLM call failed (%s).", exc)
             return WriterOutput(
@@ -305,14 +328,32 @@ class Writer:
 
         raw = ""
         is_metadata = False
+        delimiter = "<metadata>"
+        buffer = ""
+        
         try:
             for chunk in self.llm.stream(prompt):
                 raw += chunk
-                if "---METADATA---" in raw:
-                    is_metadata = True
-                elif on_token and not is_metadata:
-                    on_token(chunk)
+                if is_metadata:
+                    continue
                     
+                buffer += chunk
+                
+                if delimiter in buffer.lower():
+                    is_metadata = True
+                    continue
+                
+                if len(buffer) > len(delimiter):
+                    safe_part = buffer[:-len(delimiter)]
+                    buffer = buffer[-len(delimiter):]
+                    if on_token:
+                        on_token(safe_part)
+                        import time
+                        time.sleep(0.01)
+                        
+            if not is_metadata and on_token and buffer:
+                on_token(buffer)
+                
         except Exception as exc:
             logger.error("Writer.stream_redraft() LLM call failed (%s).", exc)
             return WriterOutput(

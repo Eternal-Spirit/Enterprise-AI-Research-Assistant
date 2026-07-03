@@ -71,8 +71,7 @@ _ROLE_SYSTEM_PROMPTS: dict[str, str] = {
         "Synthesize answers ONLY from provided context. "
         "Tag every claim with its source number. "
         "Never use knowledge outside the provided context. "
-        "Output your answer in markdown, followed by ---METADATA--- on a new line, "
-        "followed by a JSON object for sources and confidence."
+        "Output your answer in markdown, followed by your sources and confidence wrapped in <metadata> JSON tags."
     ),
     ModelRole.CRITIC: (
         "You are a rigorous quality evaluator for AI-generated research answers. "
