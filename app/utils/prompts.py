@@ -169,12 +169,16 @@ Instructions
 8. Do NOT use any outside knowledge or make up facts not present in the context.
 9. Confidence: 1.0 = context perfectly answers every part; 0.0 = context is entirely irrelevant.
 
-Output a JSON object with exactly these fields — no other text, no markdown fences:
+10. First output your complete markdown answer.
+11. Then output exactly `---METADATA---` on a new line.
+12. Finally, output a JSON object with your sources and confidence.
+
+Example format:
+<your markdown answer here>
+---METADATA---
 {{
-  "answer": "<full structured markdown answer with [Source N] inline citations>",
   "sources": [
-    "<Source 1: filename — brief description of what was used>",
-    "<Source 2: filename — brief description of what was used>"
+    "<Source 1: filename — brief description of what was used>"
   ],
   "confidence": <float 0.0 to 1.0>
 }}"""
@@ -200,12 +204,16 @@ Instructions
 4. Be precise about what the context says and does not say.
 5. Directly address each specific issue in the feedback.
 
-Output a JSON object with exactly these fields — no other text, no markdown fences:
+6. First output your revised markdown answer.
+7. Then output exactly `---METADATA---` on a new line.
+8. Finally, output a JSON object with your sources and confidence.
+
+Example format:
+<your markdown answer here>
+---METADATA---
 {{
-  "answer": "<revised structured markdown answer with [Source N] inline citations>",
   "sources": [
-    "<Source 1: filename — brief description>",
-    "<Source 2: filename — brief description>"
+    "<Source 1: filename — brief description>"
   ],
   "confidence": <float 0.0 to 1.0>
 }}"""

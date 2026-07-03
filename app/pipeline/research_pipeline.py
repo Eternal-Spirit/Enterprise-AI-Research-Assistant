@@ -135,6 +135,8 @@ class ResearchPipeline:
         question: str,
         documents: List[Document],
         initial_feedback: Optional[str] = None,
+        on_token: Optional[Callable[[str], None]] = None,
+        on_clear: Optional[Callable[[], None]] = None,
     ) -> Tuple[WriterOutput, CriticOutput]:
         """
         Run the Writer → Critic feedback loop up to max_writer_retries.
@@ -145,14 +147,16 @@ class ResearchPipeline:
             initial_feedback: If set, the first Writer call uses redraft()
                               instead of draft() — used when the agentic path
                               needs Writer to improve on its own synthesized answer.
+            on_token:         Callback for streaming tokens.
+            on_clear:         Callback to signal clearing the stream buffer.
 
         Returns:
             (final WriterOutput, final CriticOutput) after all loop iterations.
         """
         if initial_feedback:
-            writer_output = self.writer.redraft(question, documents, initial_feedback)
+            writer_output = self.writer.stream_redraft(question, documents, initial_feedback, on_token=on_token)
         else:
-            writer_output = self.writer.draft(question, documents)
+            writer_output = self.writer.stream_draft(question, documents, on_token=on_token)
 
         critic_output = self.critic.evaluate(question, writer_output, documents)
 
@@ -172,8 +176,10 @@ class ResearchPipeline:
                 settings.max_writer_retries,
                 critic_output.issues,
             )
-            writer_output = self.writer.redraft(
-                question, documents, critic_output.feedback
+            if on_clear:
+                on_clear()
+            writer_output = self.writer.stream_redraft(
+                question, documents, critic_output.feedback, on_token=on_token
             )
             critic_output = self.critic.evaluate(question, writer_output, documents)
 
@@ -197,6 +203,8 @@ class ResearchPipeline:
         strategy: Strategy = Strategy.HYBRID,
         top_k: Optional[int] = None,
         on_status: Optional[Callable[[str, str], None]] = None,
+        on_token: Optional[Callable[[str], None]] = None,
+        on_clear: Optional[Callable[[], None]] = None,
     ) -> PipelineResult:
         """
         Execute the full agentic pipeline for `question`.
@@ -253,7 +261,7 @@ class ResearchPipeline:
                     critic_output.score,
                 )
                 writer_output, critic_output = self._writer_critic_loop(
-                    question, documents, initial_feedback=critic_output.feedback
+                    question, documents, initial_feedback=critic_output.feedback, on_token=on_token, on_clear=on_clear
                 )
             else:
                 writer_output = agentic_writer_output
@@ -319,7 +327,9 @@ class ResearchPipeline:
         # Writer → Critic loop (all non-AGENTIC paths)                     #
         # ---------------------------------------------------------------- #
         _status("writing", "Synthesizing answer...")
-        writer_output, critic_output = self._writer_critic_loop(question, documents)
+        writer_output, critic_output = self._writer_critic_loop(
+            question, documents, on_token=on_token, on_clear=on_clear
+        )
 
         return PipelineResult(
             question=question,

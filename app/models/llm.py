@@ -71,7 +71,8 @@ _ROLE_SYSTEM_PROMPTS: dict[str, str] = {
         "Synthesize answers ONLY from provided context. "
         "Tag every claim with its source number. "
         "Never use knowledge outside the provided context. "
-        "Output ONLY valid JSON — no markdown fences, no preamble."
+        "Output your answer in markdown, followed by ---METADATA--- on a new line, "
+        "followed by a JSON object for sources and confidence."
     ),
     ModelRole.CRITIC: (
         "You are a rigorous quality evaluator for AI-generated research answers. "
@@ -194,4 +195,33 @@ class LLM:
             return ""
         except openai.APIConnectionError as e:
             logger.error("Could not reach LLM provider. (%s)", e)
+            raise
+
+    def stream(
+        self,
+        prompt: str,
+        system_prompt: Optional[str] = None,
+        temperature: Optional[float] = None,
+        max_tokens: Optional[int] = None,
+    ):
+        """Generic single-turn completion that yields chunks."""
+        try:
+            messages = [
+                SystemMessage(content=system_prompt or self.system_prompt),
+                HumanMessage(content=prompt),
+            ]
+            
+            kwargs = {}
+            if max_tokens is not None:
+                kwargs["max_tokens"] = max_tokens
+            if temperature is not None and temperature != self.temperature:
+                client = self.client.bind(temperature=temperature)
+            else:
+                client = self.client
+
+            for chunk in client.stream(messages, **kwargs):
+                if isinstance(chunk.content, str):
+                    yield chunk.content
+        except openai.APIConnectionError as e:
+            logger.error("Could not reach LLM provider during stream. (%s)", e)
             raise

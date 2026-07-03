@@ -73,14 +73,30 @@ def _format_context(documents: List[Document]) -> str:
 
 def _parse_writer_output(raw: str) -> WriterOutput:
     """
-    Parse JSON from a Writer LLM response.
+    Parse format from a Writer LLM response (markdown + ---METADATA--- + JSON).
 
     Fallback strategy on any parse failure: treat the entire raw response as
     the answer text (better than crashing), assign empty sources, low confidence.
     """
-    parsed = parse_json_response(raw)
+    answer_part = raw
+    metadata_part = ""
+
+    if "---METADATA---" in raw:
+        parts = raw.split("---METADATA---", 1)
+        answer_part = parts[0].strip()
+        metadata_part = parts[1].strip()
+
+    # Try parsing metadata if it exists, or try parsing the whole raw string 
+    # if it happens to be valid JSON (fallback)
+    parsed = parse_json_response(metadata_part) or parse_json_response(raw)
+
     if parsed:
-        answer = str(parsed.get("answer", "")).strip()
+        # If the LLM returned pure JSON with an 'answer' key, use that
+        if "answer" in parsed and not metadata_part:
+            answer = str(parsed.get("answer", "")).strip()
+        else:
+            answer = answer_part
+
         sources = [str(s).strip() for s in parsed.get("sources", []) if str(s).strip()]
         try:
             confidence = float(parsed.get("confidence", 0.5))
@@ -91,14 +107,12 @@ def _parse_writer_output(raw: str) -> WriterOutput:
         if answer:
             return WriterOutput(answer=answer, sources=sources, confidence=confidence)
 
-    # JSON parse failed — use the raw response as the answer.
-    logger.warning(
-        "Writer: could not parse JSON response; using raw text as answer. "
-        "Raw (first 200 chars): %r",
-        raw[:200],
-    )
+    # All parsing failed — use the text as the answer.
+    if not answer_part:
+        answer_part = "Unable to generate an answer from the retrieved context."
+        
     return WriterOutput(
-        answer=raw.strip() or "Unable to generate an answer from the retrieved context.",
+        answer=answer_part.strip(),
         sources=[],
         confidence=0.3,
     )
@@ -216,4 +230,95 @@ class Writer:
             )
 
         logger.debug("Writer redraft raw (first 300 chars): %r", raw[:300])
+        return _parse_writer_output(raw)
+
+    def stream_draft(
+        self, 
+        question: str, 
+        documents: List[Document], 
+        on_token: Optional[Callable[[str], None]] = None
+    ) -> WriterOutput:
+        """
+        Generate a grounded answer and stream tokens.
+        """
+        if not documents:
+            logger.warning("Writer.stream_draft(): called with empty documents list.")
+            return WriterOutput(
+                answer="No relevant context was retrieved to answer this question.",
+                sources=[],
+                confidence=0.0,
+            )
+
+        context = _format_context(documents)
+        if len(context) > _MAX_CONTEXT_CHARS:
+            context = context[:_MAX_CONTEXT_CHARS] + "\n\n…[context truncated for length]"
+
+        prompt = build_writer_prompt(question=question, context=context)
+
+        raw = ""
+        is_metadata = False
+        try:
+            for chunk in self.llm.stream(prompt):
+                raw += chunk
+                
+                # Only stream out chunks if we haven't hit the metadata delimiter yet
+                if "---METADATA---" in raw:
+                    if not is_metadata:
+                        is_metadata = True
+                        # Send anything before the delimiter that hasn't been sent? 
+                        # To keep it simple, we just stop emitting chunks.
+                elif on_token and not is_metadata:
+                    on_token(chunk)
+                    
+        except Exception as exc:
+            logger.error("Writer.stream_draft() LLM call failed (%s).", exc)
+            return WriterOutput(
+                answer="An error occurred while generating the answer. Please try again.",
+                sources=[],
+                confidence=0.0,
+            )
+
+        return _parse_writer_output(raw)
+
+    def stream_redraft(
+        self,
+        question: str,
+        documents: List[Document],
+        feedback: str,
+        on_token: Optional[Callable[[str], None]] = None
+    ) -> WriterOutput:
+        """
+        Revise a rejected answer and stream tokens.
+        """
+        if not documents:
+            return WriterOutput(
+                answer="No relevant context was retrieved to answer this question.",
+                sources=[],
+                confidence=0.0,
+            )
+
+        context = _format_context(documents)
+        if len(context) > _MAX_CONTEXT_CHARS:
+            context = context[:_MAX_CONTEXT_CHARS] + "\n\n…[context truncated for length]"
+
+        prompt = build_writer_redraft_prompt(question=question, context=context, feedback=feedback)
+
+        raw = ""
+        is_metadata = False
+        try:
+            for chunk in self.llm.stream(prompt):
+                raw += chunk
+                if "---METADATA---" in raw:
+                    is_metadata = True
+                elif on_token and not is_metadata:
+                    on_token(chunk)
+                    
+        except Exception as exc:
+            logger.error("Writer.stream_redraft() LLM call failed (%s).", exc)
+            return WriterOutput(
+                answer="An error occurred during answer revision. Please try again.",
+                sources=[],
+                confidence=0.0,
+            )
+
         return _parse_writer_output(raw)

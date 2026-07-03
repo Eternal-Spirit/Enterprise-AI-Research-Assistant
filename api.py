@@ -130,6 +130,12 @@ async def ask_question_stream(req: AskRequest):
 
     def on_status(stage: str, message: str) -> None:
         status_queue.put({"stage": stage, "message": message})
+        
+    def on_token(chunk: str) -> None:
+        status_queue.put({"stage": "writing_chunk", "chunk": chunk})
+        
+    def on_clear() -> None:
+        status_queue.put({"stage": "writing_clear"})
 
     def run_pipeline() -> None:
         try:
@@ -140,6 +146,8 @@ async def ask_question_stream(req: AskRequest):
                 strategy=strategy_enum,
                 top_k=req.top_k,
                 on_status=on_status,
+                on_token=on_token,
+                on_clear=on_clear,
             )
             # Put the final result into the queue
             response = {

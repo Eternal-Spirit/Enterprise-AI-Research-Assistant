@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Send, Cpu, Paperclip, Loader2 } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
 import MessageBubble, { type MessagePayload } from './MessageBubble';
 
 const STAGE_LABELS: Record<string, { icon: string; text: string }> = {
@@ -17,6 +18,7 @@ export default function ChatInterface() {
   const [isUploading, setIsUploading] = useState(false);
   const [strategy, setStrategy] = useState('planner');
   const [thinkingStage, setThinkingStage] = useState<string | null>(null);
+  const [streamingText, setStreamingText] = useState('');
   
   const endOfMessagesRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -34,6 +36,7 @@ export default function ChatInterface() {
     setInput('');
     setIsLoading(true);
     setThinkingStage('planning');
+    setStreamingText('');
 
     try {
       const res = await fetch('http://localhost:8000/api/ask/stream', {
@@ -77,9 +80,15 @@ export default function ChatInterface() {
               };
               setMessages(prev => [...prev, aiMsg]);
               setThinkingStage(null);
+              setStreamingText('');
             } else if (event.stage === 'error') {
               setMessages(prev => [...prev, { role: 'ai', text: `❌ Error: ${event.message}` }]);
               setThinkingStage(null);
+              setStreamingText('');
+            } else if (event.stage === 'writing_chunk') {
+              setStreamingText(prev => prev + event.chunk);
+            } else if (event.stage === 'writing_clear') {
+              setStreamingText('');
             } else {
               setThinkingStage(event.stage);
             }
@@ -163,18 +172,26 @@ export default function ChatInterface() {
               </div>
               <div className="message-content">
                 <div className="thinking-status">
-                  {thinkingStage && STAGE_LABELS[thinkingStage] ? (
-                    <div className="thinking-stage">
+                  {thinkingStage && STAGE_LABELS[thinkingStage] && (
+                    <div className="thinking-stage" style={{marginBottom: streamingText ? '1rem' : '0'}}>
                       <span className="thinking-icon">{STAGE_LABELS[thinkingStage].icon}</span>
                       <span className="thinking-text">{STAGE_LABELS[thinkingStage].text}</span>
                       <span className="thinking-pulse"></span>
                     </div>
-                  ) : (
+                  )}
+                  {!thinkingStage && !streamingText && (
                     <div className="message-bubble typing-indicator">
                       <span></span><span></span><span></span>
                     </div>
                   )}
                 </div>
+                {streamingText && (
+                  <div className="message-bubble" style={{width: '100%', marginTop: '0.5rem'}}>
+                    <div className="markdown">
+                      <ReactMarkdown>{streamingText}</ReactMarkdown>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
