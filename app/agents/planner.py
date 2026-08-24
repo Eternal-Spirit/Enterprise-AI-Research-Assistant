@@ -131,10 +131,10 @@ class Planner:
         # plan.needs_decomposition == False
     """
 
-    def __init__(self, llm: Optional[LLM] = None) -> None:
-        self.llm = llm or get_llm(ModelRole.PLANNER)
+    def __init__(self) -> None:
+        pass
 
-    def plan(self, question: str) -> PlannerOutput:
+    def plan(self, question: str, llm: Optional[LLM] = None) -> PlannerOutput:
         """
         Classify `question` and return a retrieval strategy plan.
 
@@ -143,10 +143,12 @@ class Planner:
 
         Args:
             question: The user's raw research question.
+            llm: Optional LLM override.
 
         Returns:
             PlannerOutput with intent classification and strategy flags.
         """
+        llm = llm or get_llm(ModelRole.PLANNER)
         question = question.strip()
         if not question:
             logger.warning("Planner received empty question; returning safe fallback.")
@@ -155,7 +157,7 @@ class Planner:
         prompt = build_planner_prompt(question)
 
         try:
-            raw = self.llm.complete(prompt)
+            raw = llm.complete(prompt)
         except Exception as exc:
             logger.error("Planner LLM call failed (%s); returning safe fallback.", exc)
             return _safe_fallback(query=question)

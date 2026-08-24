@@ -144,10 +144,10 @@ class Writer:
             revised = writer.redraft(question, documents, critic_feedback)
     """
 
-    def __init__(self, llm: Optional[LLM] = None) -> None:
-        self.llm = llm or get_llm(ModelRole.WRITER)
+    def __init__(self) -> None:
+        pass
 
-    def draft(self, question: str, documents: List[Document]) -> WriterOutput:
+    def draft(self, question: str, documents: List[Document], llm: Optional[LLM] = None) -> WriterOutput:
         """
         Generate an initial grounded answer from retrieved documents.
 
@@ -175,8 +175,9 @@ class Writer:
 
         prompt = build_writer_prompt(question=question, context=context)
 
+        llm = llm or get_llm(ModelRole.WRITER)
         try:
-            raw = self.llm.complete(prompt)
+            raw = llm.complete(prompt)
         except Exception as exc:
             logger.error("Writer.draft() LLM call failed (%s).", exc)
             return WriterOutput(
@@ -193,6 +194,7 @@ class Writer:
         question: str,
         documents: List[Document],
         feedback: str,
+        llm: Optional[LLM] = None,
     ) -> WriterOutput:
         """
         Revise a previously rejected answer based on Critic feedback.
@@ -227,8 +229,9 @@ class Writer:
             feedback=feedback,
         )
 
+        llm = llm or get_llm(ModelRole.WRITER)
         try:
-            raw = self.llm.complete(prompt)
+            raw = llm.complete(prompt)
         except Exception as exc:
             logger.error("Writer.redraft() LLM call failed (%s).", exc)
             return WriterOutput(
@@ -244,7 +247,8 @@ class Writer:
         self, 
         question: str, 
         documents: List[Document], 
-        on_token: Optional[Callable[[str], None]] = None
+        on_token: Optional[Callable[[str], None]] = None,
+        llm: Optional[LLM] = None
     ) -> WriterOutput:
         """
         Generate a grounded answer and stream tokens.
@@ -268,8 +272,9 @@ class Writer:
         delimiter = "<metadata>"
         buffer = ""
         
+        llm = llm or get_llm(ModelRole.WRITER)
         try:
-            for chunk in self.llm.stream(prompt):
+            for chunk in llm.stream(prompt):
                 raw += chunk
                 if is_metadata:
                     continue

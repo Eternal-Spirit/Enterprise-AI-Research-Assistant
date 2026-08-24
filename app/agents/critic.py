@@ -139,14 +139,15 @@ class Critic:
             revised = writer.redraft(question, documents, result.feedback)
     """
 
-    def __init__(self, llm: Optional[LLM] = None) -> None:
-        self.llm = llm or get_llm(ModelRole.CRITIC)
+    def __init__(self) -> None:
+        pass
 
     def evaluate(
         self,
         question: str,
         writer_output: "WriterOutput",
         documents: List[Document],
+        llm: Optional[LLM] = None,
     ) -> CriticOutput:
         """
         Evaluate the Writer's answer against the retrieved context.
@@ -184,8 +185,9 @@ class Critic:
             context=context,
         )
 
+        llm = llm or get_llm(ModelRole.CRITIC)
         try:
-            raw = self.llm.complete(prompt)
+            raw = llm.complete(prompt)
         except Exception as exc:
             logger.error("Critic.evaluate() LLM call failed (%s); failing open.", exc)
             return CriticOutput(

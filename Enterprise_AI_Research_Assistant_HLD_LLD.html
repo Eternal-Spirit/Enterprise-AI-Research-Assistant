@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Enterprise AI Research Assistant — HLD & LLD Architecture Document</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --primary: #2563eb;
+    --primary-dark: #1e40af;
+    --accent: #7c3aed;
+    --success: #059669;
+    --warning: #d97706;
+    --danger: #dc2626;
+    --bg: #ffffff;
+    --bg-alt: #f8fafc;
+    --bg-code: #1e293b;
+    --text: #1e293b;
+    --text-muted: #64748b;
+    --border: #e2e8f0;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    color: var(--text);
+    line-height: 1.7;
+    background: var(--bg);
+    font-size: 11pt;
+  }
+
+  @media print {
+    body { font-size: 10pt; }
+    .page-break { page-break-before: always; }
+    .no-print { display: none; }
+    .mermaid svg { max-width: 100% !important; }
+    section { page-break-inside: avoid; }
+  }
+
+  /* --- Cover Page --- */
+  .cover {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 50%, #1e1b4b 100%);
+    color: #fff;
+    text-align: center;
+    padding: 60px 40px;
+  }
+  .cover h1 {
+    font-size: 42pt;
+    font-weight: 800;
+    line-height: 1.1;
+    margin-bottom: 12px;
+    background: linear-gradient(90deg, #60a5fa, #a78bfa, #34d399);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .cover .subtitle {
+    font-size: 16pt;
+    color: #94a3b8;
+    margin-bottom: 40px;
+    font-weight: 300;
+  }
+  .cover .meta-table {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    padding: 30px 50px;
+    text-align: left;
+    font-size: 11pt;
+  }
+  .cover .meta-table td { padding: 6px 20px 6px 0; }
+  .cover .meta-table td:first-child { color: #94a3b8; font-weight: 500; }
+  .cover .meta-table td:last-child { color: #e2e8f0; }
+  .cover .badge {
+    display: inline-block;
+    background: linear-gradient(90deg, #2563eb, #7c3aed);
+    padding: 6px 18px;
+    border-radius: 20px;
+    font-size: 9pt;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  /* --- Content --- */
+  .content { max-width: 900px; margin: 0 auto; padding: 50px 40px; }
+
+  h1 {
+    font-size: 28pt;
+    font-weight: 800;
+    color: var(--primary-dark);
+    margin: 50px 0 10px;
+    padding-bottom: 10px;
+    border-bottom: 3px solid var(--primary);
+  }
+  h2 {
+    font-size: 18pt;
+    font-weight: 700;
+    color: var(--text);
+    margin: 35px 0 12px;
+    padding-left: 14px;
+    border-left: 4px solid var(--primary);
+  }
+  h3 {
+    font-size: 13pt;
+    font-weight: 600;
+    color: var(--accent);
+    margin: 25px 0 8px;
+  }
+  h4 { font-size: 11pt; font-weight: 600; margin: 18px 0 6px; }
+
+  p { margin: 8px 0; }
+
+  ul, ol { margin: 8px 0 8px 24px; }
+  li { margin: 4px 0; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 10pt;
+  }
+  th {
+    background: var(--primary);
+    color: #fff;
+    padding: 10px 12px;
+    text-align: left;
+    font-weight: 600;
+  }
+  td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  tr:nth-child(even) { background: var(--bg-alt); }
+
+  code {
+    font-family: 'JetBrains Mono', monospace;
+    background: #f1f5f9;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 9.5pt;
+  }
+
+  .diagram-box {
+    background: var(--bg-alt);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin: 20px 0;
+    text-align: center;
+    overflow-x: auto;
+  }
+  .diagram-box .caption {
+    font-size: 9pt;
+    color: var(--text-muted);
+    margin-top: 10px;
+    font-style: italic;
+  }
+
+  .callout {
+    border-left: 4px solid;
+    padding: 14px 18px;
+    margin: 16px 0;
+    border-radius: 0 8px 8px 0;
+    font-size: 10pt;
+  }
+  .callout.info { border-color: var(--primary); background: #eff6ff; }
+  .callout.success { border-color: var(--success); background: #ecfdf5; }
+  .callout.warning { border-color: var(--warning); background: #fffbeb; }
+  .callout.danger { border-color: var(--danger); background: #fef2f2; }
+  .callout strong { display: block; margin-bottom: 4px; }
+
+  .tech-badge {
+    display: inline-block;
+    background: #e0e7ff;
+    color: #3730a3;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 8.5pt;
+    font-weight: 600;
+    margin: 2px 3px;
+  }
+
+  .toc { background: var(--bg-alt); border: 1px solid var(--border); border-radius: 10px; padding: 25px 30px; margin: 30px 0; }
+  .toc h2 { border: none; padding-left: 0; margin-top: 0; font-size: 16pt; }
+  .toc ol { counter-reset: toc-counter; list-style: none; margin-left: 0; }
+  .toc > ol > li { margin: 6px 0; }
+  .toc ol ol { margin-left: 20px; margin-top: 4px; }
+  .toc a { color: var(--primary); text-decoration: none; font-weight: 500; }
+  .toc a:hover { text-decoration: underline; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
+  .card {
+    background: var(--bg-alt);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+  }
+  .card h4 { margin-top: 0; color: var(--primary-dark); }
+
+  .section-num {
+    color: var(--primary);
+    font-weight: 800;
+    margin-right: 6px;
+  }
+
+  hr { border: none; border-top: 2px solid var(--border); margin: 40px 0; }
+
+  .footer {
+    text-align: center;
+    padding: 30px;
+    color: var(--text-muted);
+    font-size: 9pt;
+    border-top: 1px solid var(--border);
+    margin-top: 60px;
+  }
+</style>
+</head>
+<body>
+
+<!-- ========================== COVER PAGE ========================== -->
+<div class="cover">
+  <div class="badge">System Design Document — Interview Ready</div>
+  <h1>Enterprise AI<br>Research Assistant</h1>
+  <p class="subtitle">High-Level Design (HLD) & Low-Level Design (LLD)<br>Complete Architectural Documentation</p>
+  <table class="meta-table">
+    <tr><td>Project</td><td>Enterprise AI Research Assistant — Agentic RAG System</td></tr>
+    <tr><td>Version</td><td>2.0 (Multi-Agent Architecture)</td></tr>
+    <tr><td>Author</td><td>System Architecture Team</td></tr>
+    <tr><td>Date</td><td>July 2026</td></tr>
+    <tr><td>Tech Stack</td><td>Python · FastAPI · LangChain · LangGraph · FAISS · React · TypeScript</td></tr>
+    <tr><td>Classification</td><td>Interview Reference Architecture</td></tr>
+  </table>
+</div>
+
+<!-- ========================== TABLE OF CONTENTS ========================== -->
+<div class="content">
+
+<div class="toc page-break">
+  <h2>📑 Table of Contents</h2>
+  <ol>
+    <li><a href="#part1">PART I — HIGH-LEVEL DESIGN (HLD)</a>
+      <ol>
+        <li><a href="#s1">System Overview & Problem Statement</a></li>
+        <li><a href="#s2">Architecture Overview Diagram</a></li>
+        <li><a href="#s3">Component Architecture</a></li>
+        <li><a href="#s4">Data Flow Architecture</a></li>
+        <li><a href="#s5">Technology Stack Decisions</a></li>
+        <li><a href="#s6">Multi-Strategy Retrieval Architecture</a></li>
+        <li><a href="#s7">Multi-Agent System Design</a></li>
+        <li><a href="#s8">API & Communication Design</a></li>
+        <li><a href="#s9">Deployment Architecture</a></li>
+      </ol>
+    </li>
+    <li><a href="#part2">PART II — LOW-LEVEL DESIGN (LLD)</a>
+      <ol>
+        <li><a href="#s10">Module-Level Class Diagrams</a></li>
+        <li><a href="#s11">Ingestion Pipeline (Detailed)</a></li>
+        <li><a href="#s12">Retrieval Engine (Detailed)</a></li>
+        <li><a href="#s13">Agent Internals — Planner / Writer / Critic</a></li>
+        <li><a href="#s14">LangGraph Agentic State Machine</a></li>
+        <li><a href="#s15">Pipeline Orchestrator (Detailed)</a></li>
+        <li><a href="#s16">LLM Wrapper & Role-Based Routing</a></li>
+        <li><a href="#s17">Caching, Concurrency & Error Handling</a></li>
+        <li><a href="#s18">API Endpoint Design</a></li>
+        <li><a href="#s19">Database & Storage Schema</a></li>
+      </ol>
+    </li>
+    <li><a href="#part3">PART III — ADVANCED FEATURES ROADMAP</a>
+      <ol>
+        <li><a href="#s20">Features to Add for Interview Excellence</a></li>
+        <li><a href="#s21">Advanced Topics Covered</a></li>
+      </ol>
+    </li>
+  </ol>
+</div>
+
+<!-- ========================== PART I: HLD ========================== -->
+<h1 id="part1" class="page-break">PART I — HIGH-LEVEL DESIGN (HLD)</h1>
+
+<!-- Section 1 -->
+<h2 id="s1"><span class="section-num">1.</span> System Overview & Problem Statement</h2>
+
+<h3>1.1 Problem Statement</h3>
+<p>Researchers and engineers need to extract precise, verifiable answers from large corpora of dense PDF documents (research papers, technical manuals, specifications). Existing search tools fail because:</p>
+<ul>
+  <li><strong>Keyword search misses semantic meaning</strong> — "pod scheduling" won't find paragraphs about "container placement"</li>
+  <li><strong>Naive RAG hallucinates</strong> — LLMs generate plausible but unsupported answers</li>
+  <li><strong>Single-strategy retrieval is brittle</strong> — no one retrieval method works for all query types</li>
+  <li><strong>No quality verification</strong> — answers are delivered without checking grounding</li>
+</ul>
+
+<h3>1.2 Solution — Agentic RAG with Multi-Agent Quality Gates</h3>
+<p>An enterprise-grade, <strong>self-correcting</strong> Retrieval-Augmented Generation system with:</p>
+<ul>
+  <li><strong>7 retrieval strategies</strong> (Naive, Hybrid, Contextual, Decomposition, HyDE, Agentic, Planner-driven)</li>
+  <li><strong>3 specialized agents</strong> (Planner → Writer → Critic) forming a feedback loop</li>
+  <li><strong>Zero-hallucination enforcement</strong> via Critic quality gates (5-dimension evaluation)</li>
+  <li><strong>Self-correcting agent loop</strong> (LangGraph state machine) for ambiguous queries</li>
+  <li><strong>Fully local deployment</strong> — no data leaves the machine (LM Studio + local embeddings)</li>
+</ul>
+
+<h3>1.3 Key Non-Functional Requirements</h3>
+<table>
+  <tr><th>Requirement</th><th>Target</th><th>Implementation</th></tr>
+  <tr><td>Privacy</td><td>100% local processing</td><td>LM Studio + HuggingFace models on-device</td></tr>
+  <tr><td>Latency (cached)</td><td>&lt; 100ms</td><td>SQLite LLM cache + in-memory response cache</td></tr>
+  <tr><td>Latency (uncached)</td><td>&lt; 30s</td><td>Bounded agent iterations (max 3), streaming SSE</td></tr>
+  <tr><td>Accuracy</td><td>Critic score ≥ 6/10</td><td>Writer→Critic feedback loop with max 2 retries</td></tr>
+  <tr><td>Scalability</td><td>Thousands of PDFs</td><td>FAISS vector index + BM25 sparse index</td></tr>
+  <tr><td>Fault Tolerance</td><td>Graceful degradation</td><td>Fail-open Critic, safe-fallback Planner</td></tr>
+</table>
+
+<!-- Section 2: Architecture Overview -->
+<h2 id="s2" class="page-break"><span class="section-num">2.</span> Architecture Overview Diagram</h2>
+
+<div class="diagram-box">
+<div class="mermaid">
+graph TB
+    subgraph CLIENT["🖥️ CLIENT LAYER"]
+        UI["React + TypeScript + Vite<br/>Modern Web Interface"]
+        CLI["Python CLI<br/>main.py"]
+    end
+
+    subgraph API_LAYER["🌐 API LAYER"]
+        FASTAPI["FastAPI Server<br/>REST + SSE Streaming"]
+    end
+
+    subgraph ORCHESTRATION["🧠 ORCHESTRATION LAYER"]
+        PIPELINE["ResearchPipeline<br/>Agentic Orchestrator"]
+    end
+
+    subgraph AGENTS["🤖 MULTI-AGENT LAYER"]
+        PLANNER["Planner Agent<br/>Intent Classification"]
+        WRITER["Writer Agent<br/>Grounded Synthesis"]
+        CRITIC["Critic Agent<br/>5-Dim Quality Gate"]
+    end
+
+    subgraph RETRIEVAL["🔍 RETRIEVAL LAYER"]
+        ROUTER["Strategy Router<br/>7 Retrieval Strategies"]
+        DENSE["FAISS Dense<br/>Semantic Search"]
+        BM25["BM25 Sparse<br/>Keyword Search"]
+        RRF["Reciprocal Rank<br/>Fusion"]
+        RERANKER["Cross-Encoder<br/>Reranker"]
+        HYDE["HyDE<br/>Hypothetical Doc"]
+        DECOMP["Query<br/>Decomposition"]
+        AGENTIC_LOOP["LangGraph<br/>Agentic Loop"]
+    end
+
+    subgraph DATA["💾 DATA & STORAGE LAYER"]
+        FAISS_IDX["FAISS Index<br/>(vectorstore/)"]
+        BM25_IDX["BM25 Index<br/>(cache/bm25.pkl)"]
+        SQLITE["SQLite Cache<br/>LLM Response Cache"]
+        PDF_STORE["PDF Documents<br/>(data/)"]
+    end
+
+    subgraph MODELS["⚙️ MODEL LAYER"]
+        LM_STUDIO["LM Studio / OpenAI<br/>LLM Provider"]
+        EMBEDDINGS["Sentence Transformers<br/>Embedding Model"]
+        CROSS_ENC["BAAI/bge-reranker-base<br/>Cross-Encoder"]
+    end
+
+    UI -->|"SSE Stream"| FASTAPI
+    CLI -->|"Direct Call"| PIPELINE
+    FASTAPI --> PIPELINE
+    PIPELINE --> PLANNER
+    PIPELINE --> WRITER
+    PIPELINE --> CRITIC
+    PIPELINE --> ROUTER
+    ROUTER --> DENSE
+    ROUTER --> BM25
+    ROUTER --> HYDE
+    ROUTER --> DECOMP
+    ROUTER --> AGENTIC_LOOP
+    DENSE --> RRF
+    BM25 --> RRF
+    RRF --> RERANKER
+    DENSE --> FAISS_IDX
+    BM25 --> BM25_IDX
+    PLANNER --> LM_STUDIO
+    WRITER --> LM_STUDIO
+    CRITIC --> LM_STUDIO
+    DENSE --> EMBEDDINGS
+    RERANKER --> CROSS_ENC
+
+    style CLIENT fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+    style API_LAYER fill:#e0e7ff,stroke:#4f46e5,stroke-width:2px
+    style ORCHESTRATION fill:#fef3c7,stroke:#d97706,stroke-width:2px
+    style AGENTS fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+    style RETRIEVAL fill:#fce7f3,stroke:#db2777,stroke-width:2px
+    style DATA fill:#f1f5f9,stroke:#64748b,stroke-width:2px
+    style MODELS fill:#ede9fe,stroke:#7c3aed,stroke-width:2px
+</div>
+<p class="caption">Fig 2.1 — Complete System Architecture (6-Layer Design)</p>
+</div>
+
+<!-- Section 3: Component Architecture -->
+<h2 id="s3"><span class="section-num">3.</span> Component Architecture</h2>
+
+<h3>3.1 Layer Breakdown</h3>
+<table>
+  <tr><th>Layer</th><th>Components</th><th>Responsibility</th></tr>
+  <tr><td><strong>Client</strong></td><td>React/TS Frontend, Python CLI</td><td>User interaction, query input, result display</td></tr>
+  <tr><td><strong>API</strong></td><td>FastAPI + Uvicorn</td><td>REST endpoints, SSE streaming, file upload, CORS</td></tr>
+  <tr><td><strong>Orchestration</strong></td><td>ResearchPipeline</td><td>End-to-end flow control, path routing (A/B/C), dependency injection</td></tr>
+  <tr><td><strong>Agent</strong></td><td>Planner, Writer, Critic</td><td>Intent classification, grounded synthesis, quality evaluation</td></tr>
+  <tr><td><strong>Retrieval</strong></td><td>7 strategies + RRF + Reranker</td><td>Document retrieval, fusion, reranking</td></tr>
+  <tr><td><strong>Data/Storage</strong></td><td>FAISS, BM25, SQLite, PDFs</td><td>Persistence, indexing, caching</td></tr>
+  <tr><td><strong>Model</strong></td><td>LM Studio, Embeddings, CrossEncoder</td><td>LLM inference, embedding generation, scoring</td></tr>
+</table>
+
+<h3>3.2 Directory Structure</h3>
+<div class="diagram-box" style="text-align:left; font-family: 'JetBrains Mono', monospace; font-size: 9pt;">
+<pre>
+research-assistant/
+├── api.py                          # FastAPI server (REST + SSE)
+├── main.py                         # CLI entrypoint
+├── requirements.txt                # Python dependencies
+├── .env                            # Environment configuration
+│
+├── app/
+│   ├── config.py                   # Centralized settings (dataclass)
+│   ├── agents/
+│   │   ├── planner.py              # Intent classifier → PlannerOutput
+│   │   ├── writer.py               # Grounded answer generator → WriterOutput
+│   │   └── critic.py               # 5-dimension evaluator → CriticOutput
+│   ├── models/
+│   │   ├── llm.py                  # LLM wrapper (LM Studio / OpenAI)
+│   │   └── embeddings.py           # Embedding client (local / OpenAI)
+│   ├── pipeline/
+│   │   └── research_pipeline.py    # Orchestrator (Planner→Retrieve→Writer→Critic)
+│   ├── rag/
+│   │   ├── ingest.py               # PDF → Chunks → FAISS + BM25
+│   │   ├── retrieve.py             # Strategy router + retrieve_from_plan()
+│   │   ├── reranker.py             # Cross-encoder reranking (BAAI/bge)
+│   │   ├── vectorstore.py          # FAISS lifecycle (build/save/load/cache)
+│   │   ├── bm25_index.py           # BM25 lifecycle (build/save/load/cache)
+│   │   └── strategies/
+│   │       ├── dense.py            # M0 — Plain FAISS similarity search
+│   │       ├── bm25.py             # Sparse BM25 retrieval
+│   │       ├── hybrid.py           # M2 — Dense + BM25 + RRF + Rerank
+│   │       ├── contextual.py       # M3 — Anthropic-style contextual chunks
+│   │       ├── decomposition.py    # M4 — Query decomposition
+│   │       ├── hyde.py             # M4 — Hypothetical Document Embeddings
+│   │       └── agentic.py          # M5 — LangGraph state machine
+│   └── utils/
+│       ├── prompts.py              # All prompt templates (centralized)
+│       ├── helpers.py              # RRF, dedup, JSON parsing
+│       └── chunking.py             # Text splitting configuration
+│
+├── frontend/                       # React + TypeScript + Vite
+│   └── src/
+│       ├── App.tsx                 # Main application
+│       ├── components/             # UI components
+│       └── index.css               # Design system
+│
+├── data/                           # PDF document storage
+├── vectorstore/                    # FAISS persisted index
+├── cache/                          # BM25 index + SQLite LLM cache
+└── tests/                          # Unit tests
+</pre>
+</div>
+
+<!-- Section 4: Data Flow -->
+<h2 id="s4" class="page-break"><span class="section-num">4.</span> Data Flow Architecture</h2>
+
+<h3>4.1 Query Processing Flow (End-to-End)</h3>
+<div class="diagram-box">
+<div class="mermaid">
+sequenceDiagram
+    participant U as User
+    participant FE as React Frontend
+    participant API as FastAPI
+    participant P as Pipeline
+    participant PL as Planner
+    participant R as Retrieval Engine
+    participant W as Writer
+    participant C as Critic
+    participant LLM as LM Studio
+
+    U->>FE: Submit Question
+    FE->>API: POST /api/ask/stream (SSE)
+    API->>P: pipeline.run(question, strategy)
+    
+    rect rgb(219, 234, 254)
+    Note over P,PL: Phase 1: Planning
+    P->>PL: planner.plan(question)
+    PL->>LLM: Classify intent (temp=0.0)
+    LLM-->>PL: JSON {intent, flags}
+    PL-->>P: PlannerOutput
+    end
+
+    rect rgb(220, 252, 231)
+    Note over P,R: Phase 2: Retrieval
+    P->>R: retrieve_from_plan(plan)
+    R->>R: Dense + BM25 + HyDE + Decomp
+    R->>R: Merge → Deduplicate → Rerank
+    R-->>P: List[Document] (top-5)
+    end
+
+    rect rgb(254, 243, 199)
+    Note over P,C: Phase 3: Writer→Critic Loop
+    P->>W: writer.stream_draft(q, docs)
+    W->>LLM: Generate answer (temp=0.2)
+    LLM-->>W: Markdown + [Source N] citations
+    W-->>API: Stream tokens via SSE
+    W-->>P: WriterOutput
+
+    P->>C: critic.evaluate(q, answer, docs)
+    C->>LLM: Score 0-10, 5 dimensions (temp=0.0)
+    LLM-->>C: JSON {score, issues, feedback}
+    C-->>P: CriticOutput
+    
+    alt Score < 6 (Rejected)
+        P->>W: writer.stream_redraft(q, docs, feedback)
+        W->>LLM: Revise with feedback
+        LLM-->>W: Improved answer
+        W-->>P: Revised WriterOutput
+        P->>C: critic.evaluate() again
+        Note over P,C: Up to 2 retries
+    end
+    end
+
+    P-->>API: PipelineResult
+    API-->>FE: SSE: {stage: "done", answer, sources, score}
+    FE-->>U: Display answer + citations + score
+</div>
+<p class="caption">Fig 4.1 — End-to-End Query Processing Sequence Diagram</p>
+</div>
+
+<h3>4.2 Document Ingestion Flow</h3>
+<div class="diagram-box">
+<div class="mermaid">
+flowchart LR
+    PDF["📄 PDF Files<br/>(data/)"] --> LOAD["PyPDFLoader<br/>Load Pages"]
+    LOAD --> SPLIT["RecursiveCharacterTextSplitter<br/>chunk_size=800, overlap=150"]
+    
+    SPLIT --> |"Standard Path"| EMB["Embedding Model<br/>Vectorize Chunks"]
+    SPLIT --> |"Contextual Path"| CTX["LLM Contextual<br/>Enrichment (M3)"]
+    CTX --> EMB
+    
+    EMB --> FAISS_SAVE["FAISS Index<br/>vectorstore/"]
+    SPLIT --> BM25_SAVE["BM25 Index<br/>cache/bm25.pkl"]
+    CTX --> BM25_SAVE
+
+    style PDF fill:#fef3c7,stroke:#d97706
+    style FAISS_SAVE fill:#dbeafe,stroke:#2563eb
+    style BM25_SAVE fill:#dcfce7,stroke:#16a34a
+    style CTX fill:#ede9fe,stroke:#7c3aed
+</div>
+<p class="caption">Fig 4.2 — Ingestion Pipeline (Standard vs. Contextual M3 Path)</p>
+</div>
+
+<!-- Section 5: Tech Stack -->
+<h2 id="s5"><span class="section-num">5.</span> Technology Stack Decisions</h2>
+
+<table>
+  <tr><th>Category</th><th>Technology</th><th>Why This Choice</th></tr>
+  <tr><td>LLM Orchestration</td><td><span class="tech-badge">LangChain</span> <span class="tech-badge">LangGraph</span></td><td>Industry standard for chaining LLM calls; LangGraph for cyclic agent loops</td></tr>
+  <tr><td>LLM Provider</td><td><span class="tech-badge">LM Studio</span> <span class="tech-badge">OpenAI API</span></td><td>100% local inference for privacy; OpenAI fallback for production</td></tr>
+  <tr><td>Vector Store</td><td><span class="tech-badge">FAISS</span></td><td>Meta's battle-tested ANN library; billions of vectors, sub-ms latency</td></tr>
+  <tr><td>Sparse Retrieval</td><td><span class="tech-badge">BM25 (rank-bm25)</span></td><td>Exact keyword matching for technical terms, flags, versions</td></tr>
+  <tr><td>Reranking</td><td><span class="tech-badge">BAAI/bge-reranker-base</span></td><td>Local cross-encoder; no API calls; 280MB model, runs on CPU</td></tr>
+  <tr><td>Embeddings</td><td><span class="tech-badge">Sentence-Transformers</span></td><td>Local HuggingFace embeddings (nomic-embed) or OpenAI text-embedding-3</td></tr>
+  <tr><td>Backend</td><td><span class="tech-badge">FastAPI</span> <span class="tech-badge">Uvicorn</span></td><td>Async Python, auto-generated OpenAPI docs, SSE native support</td></tr>
+  <tr><td>Frontend</td><td><span class="tech-badge">React</span> <span class="tech-badge">TypeScript</span> <span class="tech-badge">Vite</span></td><td>Type-safe, fast HMR, modern DX</td></tr>
+  <tr><td>Caching</td><td><span class="tech-badge">SQLite</span> <span class="tech-badge">In-Memory Dict</span></td><td>LangChain SQLite cache for LLM responses; dict for pipeline results</td></tr>
+  <tr><td>PDF Processing</td><td><span class="tech-badge">PyPDF</span></td><td>Lightweight, pure-Python PDF text extraction</td></tr>
+  <tr><td>Config Management</td><td><span class="tech-badge">python-dotenv</span> <span class="tech-badge">Pydantic</span></td><td>12-factor app config; runtime-reloadable settings dataclass</td></tr>
+</table>
+
+<!-- Section 6: Multi-Strategy Retrieval -->
+<h2 id="s6" class="page-break"><span class="section-num">6.</span> Multi-Strategy Retrieval Architecture</h2>
+
+<h3>6.1 Strategy Comparison Matrix</h3>
+<table>
+  <tr><th>Strategy</th><th>Code</th><th>Technique</th><th>Best For</th><th>Cost</th></tr>
+  <tr><td>M0 — Naive</td><td><code>naive</code></td><td>Plain FAISS similarity_search</td><td>Baseline benchmarking</td><td>⚡ Lowest</td></tr>
+  <tr><td>M2 — Hybrid</td><td><code>hybrid</code></td><td>Dense + BM25 + RRF + Rerank</td><td>Most queries (default)</td><td>⚡⚡ Low</td></tr>
+  <tr><td>M3 — Contextual</td><td><code>contextual</code></td><td>Anthropic-style contextual chunks + Hybrid</td><td>Dense documents needing chunk context</td><td>⚡⚡⚡ Medium (ingest-time LLM)</td></tr>
+  <tr><td>M4 — Decomposition</td><td><code>decomposition</code></td><td>LLM splits query → per-sub-Q retrieval → merge + rerank</td><td>Multi-hop / compound questions</td><td>⚡⚡⚡ Medium</td></tr>
+  <tr><td>M4 — HyDE</td><td><code>hyde</code></td><td>Hypothetical answer → embed → retrieve in "answer space"</td><td>Conceptual / research questions</td><td>⚡⚡⚡ Medium</td></tr>
+  <tr><td>M5 — Agentic</td><td><code>agentic</code></td><td>LangGraph: retrieve → judge → reformulate loop</td><td>Ambiguous / open-ended queries</td><td>⚡⚡⚡⚡⚡ Highest (3-10x)</td></tr>
+  <tr><td>Planner-Driven</td><td><code>planner</code></td><td>AI selects strategies dynamically per query</td><td>Production auto-routing</td><td>⚡⚡⚡ Varies</td></tr>
+</table>
+
+<h3>6.2 Hybrid Retrieval Pipeline (M2 — Core Engine)</h3>
+<div class="diagram-box">
+<div class="mermaid">
+flowchart LR
+    Q["User Query"] --> D["Dense Search<br/>FAISS top-20"]
+    Q --> B["BM25 Search<br/>Sparse top-20"]
+    D --> RRF["RRF Fusion<br/>(k=60)"]
+    B --> RRF
+    RRF --> RE["Cross-Encoder<br/>Rerank"]
+    RE --> TOP5["Top-5<br/>Documents"]
+
+    style Q fill:#fef3c7,stroke:#d97706
+    style RRF fill:#ede9fe,stroke:#7c3aed
+    style RE fill:#fce7f3,stroke:#db2777
+    style TOP5 fill:#dcfce7,stroke:#16a34a
+</div>
+<p class="caption">Fig 6.1 — M2 Hybrid Retrieval: Wide-Then-Narrow Strategy</p>
+</div>
+
+<div class="callout info">
+  <strong>🔑 Design Principle: Wide-Then-Narrow</strong>
+  Retrieve 20 candidates from each retriever (cheap), fuse to unique candidates via RRF, then rerank those with an expensive cross-encoder (bounded cost). This gives better recall than any single strategy while keeping reranking cost predictable.
+</div>
+
+<!-- Section 7: Multi-Agent System -->
+<h2 id="s7"><span class="section-num">7.</span> Multi-Agent System Design</h2>
+
+<div class="diagram-box">
+<div class="mermaid">
+flowchart TB
+    Q["User Question"] --> PL["🧠 PLANNER<br/>━━━━━━━━━━━━━━<br/>• Classify intent<br/>• Select strategies<br/>• Refine query<br/>━━━━━━━━━━━━━━<br/>temp=0.0 (deterministic)"]
+    
+    PL --> RET["🔍 RETRIEVAL<br/>Execute selected strategies"]
+    
+    RET --> W["✍️ WRITER<br/>━━━━━━━━━━━━━━<br/>• Grounded synthesis<br/>• [Source N] citations<br/>• Confidence score<br/>━━━━━━━━━━━━━━<br/>temp=0.2 (slight variation)"]
+    
+    W --> C["🔬 CRITIC<br/>━━━━━━━━━━━━━━<br/>• Completeness<br/>• Relevance<br/>• Grounding<br/>• Evidence use<br/>• Hallucination check<br/>━━━━━━━━━━━━━━<br/>Score 0-10, temp=0.0"]
+    
+    C -->|"Score ≥ 6<br/>✅ Approved"| OUT["📋 Final Answer<br/>+ Sources + Score"]
+    C -->|"Score < 6<br/>❌ Rejected + Feedback"| W
+    
+    style PL fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+    style W fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+    style C fill:#fef3c7,stroke:#d97706,stroke-width:2px
+    style OUT fill:#f0fdf4,stroke:#059669,stroke-width:2px
+</div>
+<p class="caption">Fig 7.1 — Multi-Agent Architecture: Planner → Writer → Critic Feedback Loop</p>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h4>🧠 Planner Agent</h4>
+    <ul>
+      <li>Intent: factual / research / multi_hop / ambiguous</li>
+      <li>Flags: needs_bm25, needs_hyde, needs_decomposition, needs_rerank</li>
+      <li>Single LLM call, JSON output</li>
+      <li>Safe fallback on parse failure</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>✍️ Writer Agent</h4>
+    <ul>
+      <li>Grounded synthesis — ONLY from retrieved context</li>
+      <li>Inline [Source N] citations on every claim</li>
+      <li>Self-assessed confidence (0.0 – 1.0)</li>
+      <li>Supports draft() and redraft(feedback)</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>🔬 Critic Agent</h4>
+    <ul>
+      <li>5-dimension evaluation (0–10 each)</li>
+      <li>Score cross-validates approved boolean</li>
+      <li>Generates actionable feedback for redrafts</li>
+      <li>Fails open (approved=True) on parse error</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>🔄 Feedback Loop</h4>
+    <ul>
+      <li>Max 2 Writer retries after Critic rejection</li>
+      <li>Threshold configurable (default: 6/10)</li>
+      <li>Uses best available answer if never approved</li>
+      <li>Streaming tokens during Writer execution</li>
+    </ul>
+  </div>
+</div>
+
+<!-- Section 8 -->
+<h2 id="s8"><span class="section-num">8.</span> API & Communication Design</h2>
+
+<h3>8.1 API Endpoints</h3>
+<table>
+  <tr><th>Method</th><th>Endpoint</th><th>Purpose</th><th>Response</th></tr>
+  <tr><td><code>POST</code></td><td><code>/api/ask</code></td><td>Synchronous Q&A</td><td>JSON (full result)</td></tr>
+  <tr><td><code>POST</code></td><td><code>/api/ask/stream</code></td><td>Streaming Q&A (SSE)</td><td>Server-Sent Events (stage updates + tokens)</td></tr>
+  <tr><td><code>POST</code></td><td><code>/api/upload</code></td><td>PDF upload + background ingestion</td><td>JSON (uploaded/skipped counts)</td></tr>
+  <tr><td><code>GET</code></td><td><code>/api/settings</code></td><td>Get current configuration</td><td>JSON (masked API key)</td></tr>
+  <tr><td><code>POST</code></td><td><code>/api/settings</code></td><td>Update configuration (hot-reload)</td><td>JSON (success status)</td></tr>
+</table>
+
+<h3>8.2 SSE Event Protocol</h3>
+<table>
+  <tr><th>Stage</th><th>Payload</th><th>Description</th></tr>
+  <tr><td><code>planning</code></td><td><code>{stage, message}</code></td><td>Planner analyzing question</td></tr>
+  <tr><td><code>retrieving</code></td><td><code>{stage, message}</code></td><td>Retrieval in progress</td></tr>
+  <tr><td><code>writing</code></td><td><code>{stage, message}</code></td><td>Writer synthesizing answer</td></tr>
+  <tr><td><code>writing_chunk</code></td><td><code>{stage, chunk}</code></td><td>Token-by-token streaming</td></tr>
+  <tr><td><code>writing_clear</code></td><td><code>{stage}</code></td><td>Clear buffer (Critic rejected, restarting)</td></tr>
+  <tr><td><code>evaluating</code></td><td><code>{stage, message}</code></td><td>Critic scoring answer</td></tr>
+  <tr><td><code>done</code></td><td><code>{full result object}</code></td><td>Complete answer with metadata</td></tr>
+  <tr><td><code>error</code></td><td><code>{stage, message}</code></td><td>Pipeline error</td></tr>
+</table>
+
+<!-- Section 9 -->
+<h2 id="s9"><span class="section-num">9.</span> Deployment Architecture</h2>
+
+<div class="diagram-box">
+<div class="mermaid">
+flowchart TB
+    subgraph LOCAL["Local Deployment (Default)"]
+        LMS["LM Studio<br/>:1234"]
+        UV["Uvicorn<br/>:8000"]
+        VITE["Vite Dev Server<br/>:5173"]
+        LMS --- UV
+        UV --- VITE
+    end
+
+    subgraph PROD["Production Deployment"]
+        LB["Load Balancer<br/>(Nginx)"]
+        API1["FastAPI Instance 1"]
+        API2["FastAPI Instance 2"]
+        REDIS["Redis Cache<br/>(replace SQLite)"]
+        S3["S3 / MinIO<br/>(PDF Storage)"]
+        PG["PostgreSQL + pgvector<br/>(replace FAISS)"]
+        OPENAI["OpenAI API<br/>(replace LM Studio)"]
+        LB --> API1
+        LB --> API2
+        API1 --> REDIS
+        API2 --> REDIS
+        API1 --> PG
+        API1 --> OPENAI
+        API2 --> S3
+    end
+
+    style LOCAL fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+    style PROD fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+</div>
+<p class="caption">Fig 9.1 — Local vs. Production Deployment</p>
+</div>
+
+<!-- ========================== PART II: LLD ========================== -->
+<h1 id="part2" class="page-break">PART II — LOW-LEVEL DESIGN (LLD)</h1>
+
+<!-- Section 10 -->
+<h2 id="s10"><span class="section-num">10.</span> Module-Level Class Diagrams</h2>
+
+<div class="diagram-box">
+<div class="mermaid">
+classDiagram
+    class Settings {
+        +str llm_provider
+        +str llm_model
+        +str embedding_model
+        +str planner_model
+        +str writer_model
+        +str critic_model
+        +str reranker_model
+        +int chunk_size
+        +int chunk_overlap
+        +int dense_top_k
+        +int bm25_top_k
+        +int rerank_top_k
+        +int max_agent_iterations
+        +int max_writer_retries
+        +int critic_approval_threshold
+        +float planner_temperature
+        +float writer_temperature
+        +float critic_temperature
+        +Path data_dir
+        +Path vectorstore_dir
+        +Path cache_dir
+        +ensure_dirs()
+        +reload()
+    }
+
+    class LLM {
+        -str model
+        -float temperature
+        -str system_prompt
+        -ChatOpenAI client
+        +generate(question, context) str
+        +complete(prompt) str
+        +stream(prompt) Generator
+    }
+
+    class ModelRole {
+        <<enumeration>>
+        PLANNER
+        WRITER
+        CRITIC
+        DEFAULT
+    }
+
+    class Planner {
+        -LLM llm
+        +plan(question) PlannerOutput
+    }
+
+    class PlannerOutput {
+        +str intent
+        +str query
+        +bool needs_decomposition
+        +bool needs_hyde
+        +bool needs_bm25
+        +bool needs_rerank
+        +str reason
+        +to_dict() dict
+    }
+
+    class Writer {
+        -LLM llm
+        +draft(question, docs) WriterOutput
+        +redraft(question, docs, feedback) WriterOutput
+        +stream_draft(question, docs, on_token) WriterOutput
+        +stream_redraft(question, docs, feedback, on_token) WriterOutput
+    }
+
+    class WriterOutput {
+        +str answer
+        +List~str~ sources
+        +float confidence
+    }
+
+    class Critic {
+        -LLM llm
+        +evaluate(question, writer_output, docs) CriticOutput
+    }
+
+    class CriticOutput {
+        +bool approved
+        +int score
+        +List~str~ issues
+        +str feedback
+    }
+
+    class ResearchPipeline {
+        -Planner planner
+        -Writer writer
+        -Critic critic
+        -LLM _llm
+        +run(question, strategy, top_k) PipelineResult
+        -_writer_critic_loop(question, docs) tuple
+    }
+
+    class PipelineResult {
+        +str question
+        +str answer
+        +Strategy strategy
+        +List~Document~ source_documents
+        +int iterations
+        +int critic_score
+        +bool critic_approved
+        +float writer_confidence
+        +PlannerOutput plan
+        +format_sources() str
+    }
+
+    class Strategy {
+        <<enumeration>>
+        NAIVE
+        HYBRID
+        CONTEXTUAL
+        DECOMPOSITION
+        HYDE
+        AGENTIC
+        PLANNER
+    }
+
+    Settings <.. LLM : reads config
+    ModelRole <.. LLM : role routing
+    LLM <-- Planner : uses
+    LLM <-- Writer : uses
+    LLM <-- Critic : uses
+    Planner --> PlannerOutput : produces
+    Writer --> WriterOutput : produces
+    Critic --> CriticOutput : produces
+    ResearchPipeline --> Planner : has
+    ResearchPipeline --> Writer : has
+    ResearchPipeline --> Critic : has
+    ResearchPipeline --> PipelineResult : produces
+    PipelineResult --> Strategy : has
+</div>
+<p class="caption">Fig 10.1 — Complete Class Diagram</p>
+</div>
+
+<!-- Section 11 -->
+<h2 id="s11" class="page-break"><span class="section-num">11.</span> Ingestion Pipeline (Detailed)</h2>
+
+<h3>11.1 Processing Steps</h3>
+<div class="diagram-box">
+<div class="mermaid">
+flowchart TD
+    A["1. load_pdfs(data_dir)"] --> B["PyPDFLoader<br/>Extract pages with metadata<br/>{source, page}"]
+    B --> C["2. split_documents(docs)"]
+    C --> D["RecursiveCharacterTextSplitter<br/>chunk_size=800, overlap=150"]
+    
+    D --> E{Contextual<br/>mode?}
+    E -->|No| F["3a. Standard chunks"]
+    E -->|Yes| G["3b. generate_contextual_chunks()"]
+    G --> H["For each chunk: LLM generates<br/>1-2 sentence context prefix"]
+    H --> I["Prepend context to chunk.page_content"]
+    I --> F
+    
+    F --> J["4. build_vectorstore(chunks)"]
+    J --> K["get_embeddings() → embed all chunks<br/>FAISS.from_documents()"]
+    K --> L["5. save_vectorstore() → vectorstore/"]
+    
+    F --> M["6. build_bm25_index(chunks)"]
+    M --> N["Tokenize page_content<br/>Build BM25Okapi corpus"]
+    N --> O["7. save_bm25_index() → cache/bm25.pkl"]
+    
+    L --> P["8. invalidate_cache()<br/>Force next query to reload"]
+    O --> P
+
+    style A fill:#fef3c7,stroke:#d97706
+    style G fill:#ede9fe,stroke:#7c3aed
+    style K fill:#dbeafe,stroke:#2563eb
+    style N fill:#dcfce7,stroke:#16a34a
+</div>
+<p class="caption">Fig 11.1 — Detailed Ingestion Pipeline Flow</p>
+</div>
+
+<h3>11.2 Chunking Configuration</h3>
+<table>
+  <tr><th>Parameter</th><th>Value</th><th>Rationale</th></tr>
+  <tr><td><code>chunk_size</code></td><td>800 characters</td><td>Fits within local LLM context windows; dense enough for meaningful retrieval</td></tr>
+  <tr><td><code>chunk_overlap</code></td><td>150 characters</td><td>Prevents loss of context at chunk boundaries</td></tr>
+  <tr><td>Splitter</td><td>RecursiveCharacterTextSplitter</td><td>Respects paragraph → sentence → word boundaries</td></tr>
+  <tr><td>Separators</td><td><code>["\n\n", "\n", ". ", " "]</code></td><td>Hierarchical splitting for clean boundaries</td></tr>
+</table>
+
+<!-- Section 12 -->
+<h2 id="s12"><span class="section-num">12.</span> Retrieval Engine (Detailed)</h2>
+
+<h3>12.1 Reciprocal Rank Fusion (RRF) Algorithm</h3>
+<div class="callout info">
+  <strong>Formula:</strong> <code>RRF_score(d) = Σ 1 / (k + rank_i(d))</code> where k=60 (bias-free constant)
+</div>
+<p>RRF merges ranked lists from Dense and BM25 retrievers without requiring score normalization. Each document's final score is the sum of reciprocal ranks across all retriever lists. This is <strong>bias-free</strong> — no retriever dominates regardless of score scale.</p>
+
+<h3>12.2 Cross-Encoder Reranking</h3>
+<table>
+  <tr><th>Property</th><th>Value</th></tr>
+  <tr><td>Model</td><td><code>BAAI/bge-reranker-base</code> (280MB)</td></tr>
+  <tr><td>Max Length</td><td>512 tokens per (query, doc) pair</td></tr>
+  <tr><td>Device</td><td>CPU (configurable to GPU)</td></tr>
+  <tr><td>Scoring</td><td>Joint (query, document) relevance score</td></tr>
+  <tr><td>Thread Safety</td><td>Singleton + threading.Lock</td></tr>
+  <tr><td>Cost</td><td>O(n) forward passes — bounded by RRF output size</td></tr>
+</table>
+
+<h3>12.3 Planner-Driven Multi-Strategy Orchestration</h3>
+<div class="diagram-box">
+<div class="mermaid">
+flowchart TD
+    PLAN["PlannerOutput"] --> BASE{needs_bm25?}
+    
+    BASE -->|Yes| HYBRID["Hybrid Search<br/>(Dense + BM25 + RRF)<br/>No internal rerank"]
+    BASE -->|No| DENSE_ONLY["Dense Search Only<br/>FAISS similarity_search"]
+    
+    PLAN --> HYDE_CHECK{needs_hyde?}
+    HYDE_CHECK -->|Yes| HYDE_RUN["HyDE Search<br/>Generate hypothetical answer<br/>Embed & retrieve"]
+    HYDE_CHECK -->|No| SKIP1["Skip"]
+    
+    PLAN --> DECOMP_CHECK{needs_decomposition?}
+    DECOMP_CHECK -->|Yes| DECOMP_RUN["Decomposition Search<br/>Split → per-subQ retrieval"]
+    DECOMP_CHECK -->|No| SKIP2["Skip"]
+    
+    HYBRID --> MERGE["Merge All<br/>Candidate Pools"]
+    DENSE_ONLY --> MERGE
+    HYDE_RUN --> MERGE
+    DECOMP_RUN --> MERGE
+    
+    MERGE --> DEDUP["dedupe_documents()<br/>Remove duplicates<br/>by page_content hash"]
+    
+    DEDUP --> RERANK_CHECK{needs_rerank?}
+    RERANK_CHECK -->|Yes| FINAL_RERANK["Single Final Rerank<br/>Cross-Encoder<br/>Against original question"]
+    RERANK_CHECK -->|No| TRUNCATE["Truncate to top_k"]
+    
+    FINAL_RERANK --> OUT["Top-K Documents"]
+    TRUNCATE --> OUT
+
+    style PLAN fill:#dbeafe,stroke:#2563eb
+    style MERGE fill:#ede9fe,stroke:#7c3aed
+    style FINAL_RERANK fill:#fce7f3,stroke:#db2777
+    style OUT fill:#dcfce7,stroke:#16a34a
+</div>
+<p class="caption">Fig 12.1 — retrieve_from_plan() Multi-Strategy Orchestration</p>
+</div>
+
+<!-- Section 13 -->
+<h2 id="s13" class="page-break"><span class="section-num">13.</span> Agent Internals — Planner / Writer / Critic</h2>
+
+<h3>13.1 Planner Internal Flow</h3>
+<div class="diagram-box">
+<div class="mermaid">
+flowchart TD
+    Q["question.strip()"] --> EMPTY{Empty?}
+    EMPTY -->|Yes| SAFE["_safe_fallback()<br/>intent=ambiguous, bm25+rerank=True"]
+    EMPTY -->|No| PROMPT["build_planner_prompt(question)"]
+    PROMPT --> LLM_CALL["llm.complete(prompt)"]
+    LLM_CALL -->|Exception| SAFE
+    LLM_CALL -->|Success| PARSE["parse_json_response(raw)"]
+    PARSE -->|Failed| SAFE
+    PARSE -->|Success| VALIDATE["_validate_and_build()"]
+    VALIDATE --> INTENT_CHECK{intent ∈ valid set?}
+    INTENT_CHECK -->|No| COERCE["Coerce to 'ambiguous'"]
+    INTENT_CHECK -->|Yes| BUILD["Build PlannerOutput"]
+    COERCE --> BUILD
+
+    style SAFE fill:#fef3c7,stroke:#d97706
+    style BUILD fill:#dcfce7,stroke:#16a34a
+</div>
+<p class="caption">Fig 13.1 — Planner: Defensive Parsing with Safe Fallbacks</p>
+</div>
+
+<h3>13.2 Critic Evaluation Dimensions</h3>
+<table>
+  <tr><th>#</th><th>Dimension</th><th>Weight</th><th>What It Checks</th></tr>
+  <tr><td>1</td><td>Completeness</td><td>High</td><td>Does the answer fully address every aspect of the question?</td></tr>
+  <tr><td>2</td><td>Relevance</td><td>Medium</td><td>Is every statement in the answer relevant to the question?</td></tr>
+  <tr><td>3</td><td>Grounding</td><td>Critical</td><td>Is every claim directly supported by the retrieved context?</td></tr>
+  <tr><td>4</td><td>Evidence Use</td><td>Medium</td><td>Does the answer use the strongest available evidence?</td></tr>
+  <tr><td>5</td><td>Hallucination</td><td>Critical</td><td>Does the answer fabricate facts not in the context? (10 = no hallucination)</td></tr>
+</table>
+
+<div class="callout warning">
+  <strong>⚠️ Score Cross-Validation</strong>
+  The numeric score ALWAYS wins over the boolean <code>approved</code> flag. If the LLM says <code>approved: true</code> but <code>score: 3</code>, the system overrides to <code>approved: false</code>. This prevents threshold manipulation by the LLM.
+</div>
+
+<h3>13.3 Writer Token Streaming Mechanism</h3>
+<div class="diagram-box">
+<div class="mermaid">
+flowchart LR
+    LLM["LLM.stream()"] --> BUF["Buffer<br/>(accumulate chars)"]
+    BUF --> CHECK{"Buffer contains<br/>'&lt;metadata&gt;'?"}
+    CHECK -->|No| SAFE_EMIT["Emit safe_part<br/>(buffer minus tag-length window)"]
+    CHECK -->|Yes| STOP["Stop emitting<br/>Metadata is internal"]
+    SAFE_EMIT --> SSE["on_token(chunk) → SSE"]
+    STOP --> PARSE_META["Parse metadata JSON<br/>Extract sources + confidence"]
+
+    style SSE fill:#dcfce7,stroke:#16a34a
+    style STOP fill:#fef3c7,stroke:#d97706
+</div>
+<p class="caption">Fig 13.2 — Writer Stream: Tag-Aware Token Emission</p>
+</div>
+
+<!-- Section 14: LangGraph -->
+<h2 id="s14" class="page-break"><span class="section-num">14.</span> LangGraph Agentic State Machine (M5)</h2>
+
+<div class="diagram-box">
+<div class="mermaid">
+stateDiagram-v2
+    [*] --> retrieve
+
+    retrieve --> judge : chunks += new_docs, iterations++
+
+    judge --> answer : sufficient=YES OR iterations >= 3
+    judge --> reformulate : sufficient=NO AND iterations < 3
+
+    reformulate --> retrieve : query = new_query
+
+    answer --> [*] : return {answer, chunks, iterations}
+
+    note right of retrieve
+        Hybrid search (Dense+BM25+RRF+Rerank)
+        per-iteration k=5 documents
+    end note
+
+    note right of judge
+        "Is context sufficient?" → YES/NO
+        Last 10 chunks, max_tokens=8
+        temperature=0.0
+    end note
+
+    note right of reformulate
+        Generate better search query
+        Last 3 chunks (1500 chars)
+        max_tokens=80
+    end note
+
+    note right of answer
+        Synthesize from ALL accumulated chunks
+        max_tokens=1200
+    end note
+</div>
+<p class="caption">Fig 14.1 — M5 LangGraph State Machine (4 nodes, conditional edges)</p>
+</div>
+
+<h3>14.1 AgentState Schema</h3>
+<table>
+  <tr><th>Field</th><th>Type</th><th>Description</th></tr>
+  <tr><td><code>query</code></td><td><code>str</code></td><td>Current search query (mutates after reformulate)</td></tr>
+  <tr><td><code>original_query</code></td><td><code>str</code></td><td>User's original question (immutable — for judge + answer)</td></tr>
+  <tr><td><code>chunks</code></td><td><code>List[Document]</code></td><td>Accumulated chunks across all iterations (append-only)</td></tr>
+  <tr><td><code>sufficient</code></td><td><code>bool</code></td><td>Judge's verdict — stop or continue?</td></tr>
+  <tr><td><code>iterations</code></td><td><code>int</code></td><td>Counter — hard cap at <code>max_agent_iterations</code> (default 3)</td></tr>
+  <tr><td><code>answer</code></td><td><code>str</code></td><td>Final synthesized answer (set only in node_answer)</td></tr>
+</table>
+
+<div class="callout danger">
+  <strong>🚨 The 3-Iteration Cap is Non-Negotiable</strong>
+  Without a cap, the agent can loop forever on an impossible query. The cap makes this safe to run at all. Same reasoning used by Google DeepMind's ReAct agents and OpenAI's function-calling loops.
+</div>
+
+<!-- Section 15 -->
+<h2 id="s15"><span class="section-num">15.</span> Pipeline Orchestrator (Detailed)</h2>
+
+<h3>15.1 Three Execution Paths</h3>
+<div class="diagram-box">
+<div class="mermaid">
+flowchart TD
+    RUN["pipeline.run(question, strategy)"] --> CHECK{strategy?}
+    
+    CHECK -->|"AGENTIC"| PATH_A["PATH A: Agentic"]
+    CHECK -->|"PLANNER"| PATH_B["PATH B: Planner-Driven"]
+    CHECK -->|"Other (M0-M4)"| PATH_C["PATH C: Direct Strategy"]
+    
+    PATH_A --> AG_LOOP["agentic.agentic_answer()<br/>LangGraph loop"]
+    AG_LOOP --> AG_WRAP["Wrap in WriterOutput"]
+    AG_WRAP --> CRITIC_EVAL["Critic.evaluate()"]
+    CRITIC_EVAL --> AG_CHECK{Approved?}
+    AG_CHECK -->|No| WC_LOOP["Writer→Critic Loop<br/>(revise with feedback)"]
+    AG_CHECK -->|Yes| RESULT["PipelineResult"]
+    WC_LOOP --> RESULT
+    
+    PATH_B --> PLAN_CALL["Planner.plan(question)"]
+    PLAN_CALL --> PLAN_RET["retrieve_from_plan(plan)"]
+    PLAN_RET --> EMPTY_B{docs empty?}
+    EMPTY_B -->|Yes| NO_DOCS["Return 'no context' message"]
+    EMPTY_B -->|No| WC_LOOP_B["Writer→Critic Loop"]
+    WC_LOOP_B --> RESULT
+    
+    PATH_C --> DIRECT["retrieve(q, strategy)"]
+    DIRECT --> EMPTY_C{docs empty?}
+    EMPTY_C -->|Yes| NO_DOCS
+    EMPTY_C -->|No| WC_LOOP_C["Writer→Critic Loop"]
+    WC_LOOP_C --> RESULT
+
+    style PATH_A fill:#fce7f3,stroke:#db2777
+    style PATH_B fill:#dbeafe,stroke:#2563eb
+    style PATH_C fill:#dcfce7,stroke:#16a34a
+    style RESULT fill:#f0fdf4,stroke:#059669,stroke-width:2px
+</div>
+<p class="caption">Fig 15.1 — ResearchPipeline.run() — Three Execution Paths</p>
+</div>
+
+<!-- Section 16 -->
+<h2 id="s16"><span class="section-num">16.</span> LLM Wrapper & Role-Based Routing</h2>
+
+<h3>16.1 Model Role System</h3>
+<div class="diagram-box">
+<div class="mermaid">
+flowchart LR
+    FACTORY["get_llm(role)"] --> R{role?}
+    R -->|PLANNER| P["LLM(<br/>model=planner_model<br/>temp=0.0<br/>system='query analyst')"]
+    R -->|WRITER| W["LLM(<br/>model=writer_model<br/>temp=0.2<br/>system='research writer')"]
+    R -->|CRITIC| C["LLM(<br/>model=critic_model<br/>temp=0.0<br/>system='quality evaluator')"]
+    R -->|DEFAULT| D["LLM(<br/>model=llm_model<br/>temp=0.3<br/>system='research assistant')"]
+    
+    P --> PROVIDER{provider?}
+    W --> PROVIDER
+    C --> PROVIDER
+    D --> PROVIDER
+    
+    PROVIDER -->|"openai"| OPENAI["OpenAI API<br/>api_key=OPENAI_API_KEY"]
+    PROVIDER -->|"lm_studio"| LOCAL["LM Studio<br/>base_url=localhost:1234"]
+
+    style FACTORY fill:#ede9fe,stroke:#7c3aed
+    style OPENAI fill:#dbeafe,stroke:#2563eb
+    style LOCAL fill:#dcfce7,stroke:#16a34a
+</div>
+<p class="caption">Fig 16.1 — Role-Based LLM Factory with Provider Routing</p>
+</div>
+
+<h3>16.2 Retry & Resilience</h3>
+<table>
+  <tr><th>Feature</th><th>Implementation</th></tr>
+  <tr><td>Retry Strategy</td><td><code>tenacity</code>: exponential backoff, 3 attempts, 1-10s wait</td></tr>
+  <tr><td>Retryable Errors</td><td><code>APIConnectionError</code>, <code>APIError</code></td></tr>
+  <tr><td>Non-Retryable</td><td><code>AuthenticationError</code>, <code>RateLimitError</code></td></tr>
+  <tr><td>LLM Caching</td><td>SQLite-backed via <code>langchain_community.cache.SQLiteCache</code></td></tr>
+</table>
+
+<!-- Section 17 -->
+<h2 id="s17" class="page-break"><span class="section-num">17.</span> Caching, Concurrency & Error Handling</h2>
+
+<h3>17.1 Multi-Layer Caching Architecture</h3>
+<table>
+  <tr><th>Layer</th><th>Type</th><th>Scope</th><th>Implementation</th></tr>
+  <tr><td>L1 — Response Cache</td><td>In-memory dict</td><td>Per-process</td><td><code>_response_cache: Dict[tuple, Any]</code> keyed by (question, strategy, top_k)</td></tr>
+  <tr><td>L2 — LLM Cache</td><td>SQLite on disk</td><td>Persistent across restarts</td><td><code>SQLiteCache(database_path=".langchain.db")</code></td></tr>
+  <tr><td>L3 — Model Cache</td><td>Singleton + Lock</td><td>Per-process</td><td>FAISS index, BM25 index, CrossEncoder model cached with <code>threading.Lock</code></td></tr>
+  <tr><td>L4 — Pipeline Singleton</td><td>Global variable</td><td>Per-process</td><td><code>_pipeline: ResearchPipeline | None</code> — agents created ONCE</td></tr>
+</table>
+
+<h3>17.2 Thread Safety Design</h3>
+<ul>
+  <li><strong>FAISS vectorstore</strong>: <code>threading.Lock</code> around <code>load_vectorstore()</code> — prevents race during lazy init</li>
+  <li><strong>BM25 index</strong>: Same lock pattern — <code>_lock = threading.Lock()</code></li>
+  <li><strong>CrossEncoder</strong>: <code>threading.Lock</code> in <code>get_reranker_model()</code> — model loaded exactly once</li>
+  <li><strong>SSE streaming</strong>: <code>queue.Queue</code> for thread-safe producer (pipeline thread) → consumer (SSE generator)</li>
+</ul>
+
+<h3>17.3 Error Handling Philosophy</h3>
+<table>
+  <tr><th>Component</th><th>Failure Mode</th><th>Strategy</th></tr>
+  <tr><td>Planner</td><td>LLM parse failure</td><td><strong>Safe fallback</strong>: intent=ambiguous, bm25+rerank=True</td></tr>
+  <tr><td>Critic</td><td>LLM parse failure</td><td><strong>Fail open</strong>: approved=True, score=5 (never blocks pipeline)</td></tr>
+  <tr><td>Writer</td><td>LLM parse failure</td><td><strong>Raw text fallback</strong>: entire response becomes the answer</td></tr>
+  <tr><td>LLM Connection</td><td>APIConnectionError</td><td><strong>Retry</strong>: 3 attempts, exponential backoff</td></tr>
+  <tr><td>Empty retrieval</td><td>No documents found</td><td><strong>Guard</strong>: return "no context" message, score=0</td></tr>
+  <tr><td>Vectorstore missing</td><td>FileNotFoundError</td><td><strong>Informative error</strong>: "Have you run ingestion?"</td></tr>
+</table>
+
+<!-- Section 18 -->
+<h2 id="s18"><span class="section-num">18.</span> API Endpoint Design (LLD)</h2>
+
+<h3>18.1 POST /api/ask/stream — SSE Architecture</h3>
+<div class="diagram-box">
+<div class="mermaid">
+sequenceDiagram
+    participant Client
+    participant FastAPI
+    participant Queue as queue.Queue
+    participant Thread as Pipeline Thread
+    participant Pipeline
+
+    Client->>FastAPI: POST /api/ask/stream
+    FastAPI->>FastAPI: Check response cache
+    
+    alt Cache Hit
+        FastAPI-->>Client: SSE: cached result
+    else Cache Miss
+        FastAPI->>Queue: Create status_queue
+        FastAPI->>Thread: Start daemon thread
+        Thread->>Pipeline: pipeline.run(on_status, on_token, on_clear)
+        
+        loop Until done/error
+            Pipeline->>Queue: put({stage, message/chunk})
+            FastAPI->>Queue: get(timeout=15s)
+            FastAPI-->>Client: SSE: data event
+        end
+        
+        alt Timeout (15s)
+            FastAPI-->>Client: SSE: keepalive comment
+        end
+        
+        Pipeline->>Queue: put({stage: "done", ...full result...})
+        FastAPI-->>Client: SSE: final result
+    end
+</div>
+<p class="caption">Fig 18.1 — SSE Streaming with Background Thread and Queue</p>
+</div>
+
+<!-- Section 19 -->
+<h2 id="s19"><span class="section-num">19.</span> Database & Storage Schema</h2>
+
+<h3>19.1 Storage Layout</h3>
+<table>
+  <tr><th>Path</th><th>Format</th><th>Contents</th><th>Created By</th></tr>
+  <tr><td><code>data/*.pdf</code></td><td>PDF files</td><td>Source documents</td><td>User upload / manual</td></tr>
+  <tr><td><code>vectorstore/index.faiss</code></td><td>FAISS binary</td><td>Dense vector index</td><td><code>run_ingest()</code></td></tr>
+  <tr><td><code>vectorstore/index.pkl</code></td><td>Pickle</td><td>Document metadata + ID mapping</td><td><code>run_ingest()</code></td></tr>
+  <tr><td><code>cache/bm25.pkl</code></td><td>Pickle</td><td>BM25Okapi corpus + tokenized docs</td><td><code>run_ingest()</code></td></tr>
+  <tr><td><code>cache/.langchain.db</code></td><td>SQLite</td><td>LLM response cache (prompt→response)</td><td>LangChain auto</td></tr>
+  <tr><td><code>cache/contextual_chunks.json</code></td><td>JSON</td><td>M3 contextual chunk cache</td><td><code>generate_contextual_chunks()</code></td></tr>
+  <tr><td><code>.env</code></td><td>Key-Value</td><td>Runtime configuration (20+ params)</td><td>User / Settings API</td></tr>
+</table>
+
+<!-- ========================== PART III: ADVANCED FEATURES ========================== -->
+<h1 id="part3" class="page-break">PART III — ADVANCED FEATURES ROADMAP</h1>
+<p>Features to add to make this project <strong>interview-ready for FAANG / top-tier companies</strong>.</p>
+
+<h2 id="s20"><span class="section-num">20.</span> Features to Add for Interview Excellence</h2>
+
+<!-- Feature 1 -->
+<h3>🔴 Priority 1 — Must-Have (System Design Fundamentals)</h3>
+
+<table>
+  <tr><th>#</th><th>Feature</th><th>What to Add</th><th>Interview Topics Covered</th></tr>
+  <tr>
+    <td>1</td>
+    <td><strong>Authentication & Authorization</strong></td>
+    <td>JWT/OAuth2 auth, API key management, RBAC (admin/user/viewer roles), rate limiting per user</td>
+    <td>Security, AuthN/AuthZ, Token-based auth, RBAC</td>
+  </tr>
+  <tr>
+    <td>2</td>
+    <td><strong>PostgreSQL + pgvector</strong></td>
+    <td>Replace FAISS with pgvector for production-grade vector storage with ACID transactions, metadata filtering, and horizontal scaling</td>
+    <td>Database design, ACID, Vector DBs, SQL</td>
+  </tr>
+  <tr>
+    <td>3</td>
+    <td><strong>Redis Caching Layer</strong></td>
+    <td>Replace in-memory dict + SQLite with Redis for distributed caching, TTL-based expiry, cache invalidation strategies (LRU/LFU)</td>
+    <td>Caching strategies, Distributed systems, Cache invalidation</td>
+  </tr>
+  <tr>
+    <td>4</td>
+    <td><strong>Celery Task Queue</strong></td>
+    <td>Replace background threads with Celery + Redis broker for distributed task processing, retries, dead-letter queues</td>
+    <td>Message queues, Async processing, Worker pools</td>
+  </tr>
+  <tr>
+    <td>5</td>
+    <td><strong>Docker & Kubernetes</strong></td>
+    <td>Dockerfile, docker-compose (multi-service), Kubernetes manifests (Deployment, Service, HPA, ConfigMap, Secrets)</td>
+    <td>Containerization, Orchestration, Microservices, Scaling</td>
+  </tr>
+  <tr>
+    <td>6</td>
+    <td><strong>Comprehensive Testing</strong></td>
+    <td>Unit tests (pytest), integration tests, e2e tests, mock LLM for deterministic testing, coverage &gt; 80%</td>
+    <td>Testing strategies, TDD, Mocking, CI/CD</td>
+  </tr>
+  <tr>
+    <td>7</td>
+    <td><strong>CI/CD Pipeline</strong></td>
+    <td>GitHub Actions: lint → test → build → deploy. Pre-commit hooks, semantic versioning</td>
+    <td>DevOps, Continuous Integration, Automation</td>
+  </tr>
+  <tr>
+    <td>8</td>
+    <td><strong>Observability Stack</strong></td>
+    <td>Structured logging (JSON), Prometheus metrics, Grafana dashboards, OpenTelemetry distributed tracing, LangSmith for LLM observability</td>
+    <td>Monitoring, Alerting, SRE, Distributed tracing</td>
+  </tr>
+</table>
+
+<!-- Feature 2 -->
+<h3>🟡 Priority 2 — Advanced (Differentiation Features)</h3>
+
+<table>
+  <tr><th>#</th><th>Feature</th><th>What to Add</th><th>Interview Topics Covered</th></tr>
+  <tr>
+    <td>9</td>
+    <td><strong>Conversation Memory</strong></td>
+    <td>Multi-turn conversation with context window management, sliding-window memory, conversation summarization</td>
+    <td>State management, Memory systems, Context windows</td>
+  </tr>
+  <tr>
+    <td>10</td>
+    <td><strong>Evaluation Framework (RAGAS)</strong></td>
+    <td>Automated RAG evaluation: faithfulness, answer relevancy, context precision, context recall metrics with benchmark datasets</td>
+    <td>ML evaluation, Metrics, A/B testing, Data-driven decisions</td>
+  </tr>
+  <tr>
+    <td>11</td>
+    <td><strong>Multi-Modal Ingestion</strong></td>
+    <td>Support for images (OCR via Tesseract), tables (Tabula), DOCX, Markdown, web scraping (BeautifulSoup)</td>
+    <td>Data processing, ETL pipelines, Format handling</td>
+  </tr>
+  <tr>
+    <td>12</td>
+    <td><strong>Semantic Chunk Caching</strong></td>
+    <td>Embedding-based cache: if a new query is semantically similar (cosine &gt; 0.95) to a cached query, return cached result instead of re-running the pipeline</td>
+    <td>Semantic similarity, Cache optimization, Vector search</td>
+  </tr>
+  <tr>
+    <td>13</td>
+    <td><strong>WebSocket Real-Time Updates</strong></td>
+    <td>Replace SSE with WebSocket for bidirectional communication, live document ingestion progress, collaborative sessions</td>
+    <td>WebSocket protocol, Real-time systems, Pub/Sub</td>
+  </tr>
+  <tr>
+    <td>14</td>
+    <td><strong>Knowledge Graph Integration</strong></td>
+    <td>Neo4j graph database for entity relationships extracted from documents, GraphRAG for multi-hop reasoning</td>
+    <td>Graph databases, Knowledge graphs, Entity extraction</td>
+  </tr>
+  <tr>
+    <td>15</td>
+    <td><strong>Model Router / Gateway</strong></td>
+    <td>Intelligent model routing: fast models for simple queries, powerful models for complex ones. Cost-based optimization, fallback chains</td>
+    <td>Load balancing, Cost optimization, API gateway patterns</td>
+  </tr>
+  <tr>
+    <td>16</td>
+    <td><strong>Feedback & Learning Loop</strong></td>
+    <td>User thumbs up/down → store in DB → fine-tune prompt templates → active learning for reranker</td>
+    <td>Feedback loops, RLHF concepts, Continuous improvement</td>
+  </tr>
+</table>
+
+<!-- Feature 3 -->
+<h3>🟢 Priority 3 — Expert Level (Staff+ Topics)</h3>
+
+<table>
+  <tr><th>#</th><th>Feature</th><th>What to Add</th><th>Interview Topics Covered</th></tr>
+  <tr>
+    <td>17</td>
+    <td><strong>Event-Driven Architecture</strong></td>
+    <td>Kafka/RabbitMQ for document ingestion events, query events, and analytics. Event sourcing for audit trail</td>
+    <td>Event-driven design, CQRS, Event sourcing, Kafka</td>
+  </tr>
+  <tr>
+    <td>18</td>
+    <td><strong>Multi-Tenancy</strong></td>
+    <td>Tenant isolation (separate vector stores per org), tenant-specific models, data partitioning, row-level security</td>
+    <td>Multi-tenancy, Data isolation, SaaS architecture</td>
+  </tr>
+  <tr>
+    <td>19</td>
+    <td><strong>Guardrails & Safety</strong></td>
+    <td>Input validation (prompt injection detection), output filtering (PII detection), content moderation, Guardrails AI library</td>
+    <td>AI safety, Prompt injection, Security, Responsible AI</td>
+  </tr>
+  <tr>
+    <td>20</td>
+    <td><strong>Horizontal Scaling</strong></td>
+    <td>Stateless API servers behind load balancer, shared Redis state, distributed FAISS (IVF sharding), read replicas</td>
+    <td>Horizontal vs Vertical scaling, Sharding, Load balancing</td>
+  </tr>
+  <tr>
+    <td>21</td>
+    <td><strong>Cost & Token Analytics</strong></td>
+    <td>Track token usage per request, cost per query, budget limits, usage dashboards, token-level billing</td>
+    <td>Cost optimization, Metering, Analytics, Business metrics</td>
+  </tr>
+  <tr>
+    <td>22</td>
+    <td><strong>Streaming with LangGraph v2</strong></td>
+    <td>Use LangGraph's native streaming API for real-time agent thought traces, intermediate state visibility, interrupt/resume</td>
+    <td>Streaming architectures, Agent observability, Advanced LangGraph</td>
+  </tr>
+  <tr>
+    <td>23</td>
+    <td><strong>API Versioning & Gateway</strong></td>
+    <td>Versioned APIs (v1/v2), backward compatibility, API gateway (Kong/Traefik), request/response transformation</td>
+    <td>API design, Versioning strategies, Gateway patterns</td>
+  </tr>
+  <tr>
+    <td>24</td>
+    <td><strong>Fine-Tuned Embedding Model</strong></td>
+    <td>Fine-tune embedding model on domain-specific corpus for better retrieval (Sentence-Transformers training pipeline)</td>
+    <td>Transfer learning, Fine-tuning, Domain adaptation</td>
+  </tr>
+</table>
+
+<!-- Section 21 -->
+<h2 id="s21" class="page-break"><span class="section-num">21.</span> Complete Interview Topics Coverage Map</h2>
+
+<p>This project, with the proposed advanced features, covers the following system design and engineering interview topics:</p>
+
+<div class="grid-2">
+  <div class="card">
+    <h4>🏗️ System Design</h4>
+    <ul>
+      <li>Multi-layer architecture (6 layers)</li>
+      <li>Microservices vs Monolith tradeoffs</li>
+      <li>API design (REST, SSE, WebSocket)</li>
+      <li>Database design (SQL, NoSQL, Vector)</li>
+      <li>Caching strategies (L1-L4)</li>
+      <li>Rate limiting & throttling</li>
+      <li>Load balancing</li>
+      <li>Horizontal scaling & sharding</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>🤖 AI/ML Engineering</h4>
+    <ul>
+      <li>RAG architecture (7 strategies)</li>
+      <li>Multi-agent systems (Planner/Writer/Critic)</li>
+      <li>Vector search (FAISS, ANN)</li>
+      <li>Embedding models & fine-tuning</li>
+      <li>Cross-encoder reranking</li>
+      <li>Prompt engineering</li>
+      <li>Hallucination prevention</li>
+      <li>LLM evaluation (RAGAS)</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>⚙️ Backend Engineering</h4>
+    <ul>
+      <li>Async programming (FastAPI)</li>
+      <li>Thread safety (locks, queues)</li>
+      <li>Dependency injection</li>
+      <li>Singleton pattern</li>
+      <li>Factory pattern (get_llm)</li>
+      <li>Strategy pattern (7 strategies)</li>
+      <li>State machine pattern (LangGraph)</li>
+      <li>Observer pattern (SSE callbacks)</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>🛡️ Production Engineering</h4>
+    <ul>
+      <li>CI/CD pipelines</li>
+      <li>Docker & Kubernetes</li>
+      <li>Observability (logs, metrics, traces)</li>
+      <li>Error handling & fault tolerance</li>
+      <li>Configuration management</li>
+      <li>Security (AuthN, AuthZ, injection)</li>
+      <li>Cost optimization</li>
+      <li>Testing strategies</li>
+    </ul>
+  </div>
+</div>
+
+<h3>21.1 Design Patterns Used</h3>
+<table>
+  <tr><th>Pattern</th><th>Where Used</th><th>How</th></tr>
+  <tr><td><strong>Singleton</strong></td><td>Pipeline, VectorStore, BM25, Reranker</td><td>Module-level cache + Lock for thread-safe lazy initialization</td></tr>
+  <tr><td><strong>Factory Method</strong></td><td><code>get_llm(role)</code></td><td>Creates role-configured LLM instances</td></tr>
+  <tr><td><strong>Strategy</strong></td><td><code>Strategy</code> enum + router</td><td>7 interchangeable retrieval algorithms behind a common interface</td></tr>
+  <tr><td><strong>Template Method</strong></td><td><code>_writer_critic_loop()</code></td><td>Fixed loop structure; draft/redraft methods are swappable</td></tr>
+  <tr><td><strong>Observer</strong></td><td>SSE callbacks</td><td><code>on_status</code>, <code>on_token</code>, <code>on_clear</code> callbacks for real-time updates</td></tr>
+  <tr><td><strong>State Machine</strong></td><td>LangGraph agent</td><td>Formal state transitions: retrieve → judge → reformulate/answer</td></tr>
+  <tr><td><strong>Chain of Responsibility</strong></td><td>Pipeline orchestration</td><td>Planner → Retrieval → Writer → Critic — each processes and passes forward</td></tr>
+  <tr><td><strong>Dependency Injection</strong></td><td><code>ResearchPipeline.__init__</code></td><td>Planner/Writer/Critic are injectable for testing (MockPlanner etc.)</td></tr>
+  <tr><td><strong>Fail-Open / Fail-Safe</strong></td><td>Critic, Planner</td><td>Parse failures never block the pipeline; safe defaults used</td></tr>
+  <tr><td><strong>Producer-Consumer</strong></td><td>SSE streaming</td><td><code>queue.Queue</code> between pipeline thread (producer) and SSE generator (consumer)</td></tr>
+</table>
+
+<hr>
+
+<h2>22. System Architecture — Production-Ready Target State</h2>
+
+<div class="diagram-box">
+<div class="mermaid">
+graph TB
+    subgraph CLIENTS["Client Layer"]
+        WEB["React SPA"]
+        MOBILE["Mobile App"]
+        SDK["Python SDK"]
+    end
+
+    subgraph GATEWAY["API Gateway Layer"]
+        KONG["Kong / Traefik<br/>Rate Limiting · Auth · Versioning"]
+    end
+
+    subgraph SERVICES["Service Layer"]
+        API_SVC["Query Service<br/>(FastAPI)"]
+        INGEST_SVC["Ingestion Service<br/>(Celery Workers)"]
+        EVAL_SVC["Evaluation Service<br/>(RAGAS)"]
+        AUTH_SVC["Auth Service<br/>(JWT/OAuth2)"]
+    end
+
+    subgraph AGENTS_LAYER["Agent Layer"]
+        PLANNER_A["Planner"]
+        WRITER_A["Writer"]
+        CRITIC_A["Critic"]
+        GUARD["Guardrails<br/>PII · Injection · Safety"]
+    end
+
+    subgraph DATA_LAYER["Data Layer"]
+        PG["PostgreSQL<br/>+ pgvector"]
+        REDIS_C["Redis<br/>Cache + Broker"]
+        S3_STORE["S3 / MinIO<br/>Document Store"]
+        NEO4J["Neo4j<br/>Knowledge Graph"]
+    end
+
+    subgraph MODEL_LAYER["Model Layer"]
+        ROUTER_M["Model Router"]
+        FAST_LLM["Fast LLM<br/>(GPT-4o-mini)"]
+        POWER_LLM["Power LLM<br/>(GPT-4o / Claude)"]
+        LOCAL_LLM["Local LLM<br/>(LM Studio)"]
+        EMB_MODEL["Embedding<br/>Model"]
+        RERANK_MODEL["Reranker<br/>Model"]
+    end
+
+    subgraph OBSERVABILITY["Observability"]
+        PROM["Prometheus"]
+        GRAF["Grafana"]
+        OTEL["OpenTelemetry"]
+        LANGSMITH["LangSmith"]
+    end
+
+    CLIENTS --> KONG
+    KONG --> AUTH_SVC
+    KONG --> API_SVC
+    API_SVC --> AGENTS_LAYER
+    API_SVC --> REDIS_C
+    INGEST_SVC --> PG
+    INGEST_SVC --> S3_STORE
+    AGENTS_LAYER --> ROUTER_M
+    ROUTER_M --> FAST_LLM
+    ROUTER_M --> POWER_LLM
+    ROUTER_M --> LOCAL_LLM
+    API_SVC --> PG
+    API_SVC --> NEO4J
+    API_SVC --> OTEL
+    OTEL --> PROM
+    PROM --> GRAF
+    API_SVC --> LANGSMITH
+
+    style GATEWAY fill:#e0e7ff,stroke:#4f46e5
+    style SERVICES fill:#dbeafe,stroke:#2563eb
+    style AGENTS_LAYER fill:#dcfce7,stroke:#16a34a
+    style DATA_LAYER fill:#fef3c7,stroke:#d97706
+    style MODEL_LAYER fill:#ede9fe,stroke:#7c3aed
+    style OBSERVABILITY fill:#fce7f3,stroke:#db2777
+</div>
+<p class="caption">Fig 22.1 — Production-Ready Target Architecture (with all advanced features)</p>
+</div>
+
+<div class="footer">
+  <p><strong>Enterprise AI Research Assistant</strong> — HLD & LLD Architecture Document</p>
+  <p>Version 2.0 | July 2026 | Prepared for System Design Interviews</p>
+  <p>To save as PDF: Open in browser → Ctrl+P → Save as PDF</p>
+</div>
+
+</div><!-- end .content -->
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'base',
+    themeVariables: {
+      primaryColor: '#dbeafe',
+      primaryTextColor: '#1e293b',
+      primaryBorderColor: '#2563eb',
+      lineColor: '#64748b',
+      secondaryColor: '#f1f5f9',
+      tertiaryColor: '#ede9fe',
+      fontSize: '13px',
+      fontFamily: 'Inter, sans-serif'
+    },
+    flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' },
+    sequence: { useMaxWidth: true, mirrorActors: false },
+  });
+</script>
+
+</body>
+</html>

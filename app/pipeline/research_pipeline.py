@@ -117,14 +117,10 @@ class ResearchPipeline:
         planner: Optional[Planner] = None,
         writer: Optional[Writer] = None,
         critic: Optional[Critic] = None,
-        llm: Optional[LLM] = None,
     ) -> None:
         self.planner = planner or Planner()
         self.writer = writer or Writer()
         self.critic = critic or Critic()
-        # _llm is the legacy default LLM, used only for the AGENTIC path
-        # (agentic.agentic_answer accepts an optional llm parameter).
-        self._llm = llm or LLM()
 
     # ------------------------------------------------------------------ #
     # Internal helpers                                                     #
@@ -236,7 +232,7 @@ class ResearchPipeline:
         if strategy == Strategy.AGENTIC:
             _status("retrieving", "Running agentic retrieval loop...")
             logger.info("Running M5 agentic loop for question: %r", question[:80])
-            agentic_result = agentic.agentic_answer(question, llm=self._llm)
+            agentic_result = agentic.agentic_answer(question)
             documents = agentic_result["contexts"]
 
             # Wrap the agentic answer in WriterOutput for uniform Critic evaluation.

@@ -57,7 +57,7 @@ def reciprocal_rank_fusion(
     RRF, ported from the reference project's rrf_fuse():
 
         score(d) = Σ 1 / (k + rank_r(d))   for each retriever r that returned d
-
+        we can change the denominator reading but this suits it we can optimise this as well as per the data set available
     `ranked_lists` is e.g. [dense_results, bm25_results], each already
     sorted best-first (rank 0 = best, matching the reference's enumerate()).
     Documents that appear in only one list still get scored (lists they're

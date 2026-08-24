@@ -28,13 +28,22 @@ def get_embeddings() -> OpenAIEmbeddings:
     If using OpenAI API, chunk_size=1000 is used for massive performance gains.
     """
     provider = settings.llm_provider.lower()
+    model_name = settings.embedding_model.lower()
     
-    if provider == "openai":
+    if provider == "openai" and not (model_name.startswith("gemini") or model_name.startswith("models/")):
         logger.debug("Initializing embeddings for OpenAI API: model=%s", settings.embedding_model)
         return OpenAIEmbeddings(
             model=settings.embedding_model,
             api_key=settings.openai_api_key,
             chunk_size=1000,
+        )
+        
+    if model_name.startswith("gemini") or model_name.startswith("models/"):
+        from langchain_google_genai import GoogleGenerativeAIEmbeddings
+        logger.debug("Initializing embeddings for Gemini API: model=%s", settings.embedding_model)
+        return GoogleGenerativeAIEmbeddings(
+            model=settings.embedding_model,
+            google_api_key=settings.gemini_api_key,
         )
     
     # LM Studio default

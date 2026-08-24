@@ -126,23 +126,34 @@ class LLM:
         
         provider = settings.llm_provider.lower()
         
-        if provider == "openai":
+        if provider == "gemini":
+            from langchain_google_genai import ChatGoogleGenerativeAI
             self.base_url = None
-            self.api_key = settings.openai_api_key
+            self.api_key = settings.gemini_api_key
+            self.client = ChatGoogleGenerativeAI(
+                model=self.model,
+                temperature=self.temperature,
+                google_api_key=self.api_key,
+            )
         else:
-            self.base_url = base_url or settings.lm_studio_base_url
-            self.api_key = api_key or settings.lm_studio_api_key
+            if provider == "openai":
+                self.base_url = None
+                self.api_key = settings.openai_api_key
+            else:
+                self.base_url = base_url or settings.lm_studio_base_url
+                self.api_key = api_key or settings.lm_studio_api_key
 
-        kwargs = {
-            "model": self.model,
-            "temperature": self.temperature,
-            "api_key": self.api_key,
-        }
-        
-        if self.base_url:
-            kwargs["base_url"] = self.base_url
+            kwargs = {
+                "model": self.model,
+                "temperature": self.temperature,
+                "api_key": self.api_key,
+            }
+            
+            if self.base_url:
+                kwargs["base_url"] = self.base_url
 
-        self.client = ChatOpenAI(**kwargs)
+            self.client = ChatOpenAI(**kwargs)
+            
         logger.debug("LLM initialized: model=%s provider=%s", self.model, provider)
 
     @retry(
@@ -159,9 +170,18 @@ class LLM:
                 HumanMessage(content=f"Context:\n{context}\n\nQuestion:\n{question}"),
             ]
             response = self.client.invoke(messages)
+            
             if isinstance(response.content, str):
                 return response.content
-            return ""
+            elif isinstance(response.content, list):
+                text_parts = []
+                for part in response.content:
+                    if isinstance(part, dict) and 'text' in part:
+                        text_parts.append(part['text'])
+                    elif isinstance(part, str):
+                        text_parts.append(part)
+                return "".join(text_parts)
+            return str(response.content)
         except openai.APIConnectionError as e:
             logger.error("Could not reach LLM provider. (%s)", e)
             raise
@@ -182,16 +202,28 @@ class LLM:
             
             kwargs = {}
             if max_tokens is not None:
-                kwargs["max_tokens"] = max_tokens
+                if settings.llm_provider.lower() == "gemini":
+                    kwargs["max_output_tokens"] = max_tokens
+                else:
+                    kwargs["max_tokens"] = max_tokens
             if temperature is not None and temperature != self.temperature:
                 client = self.client.bind(temperature=temperature)
             else:
                 client = self.client
 
             response = client.invoke(messages, **kwargs)
+            
             if isinstance(response.content, str):
                 return response.content
-            return ""
+            elif isinstance(response.content, list):
+                text_parts = []
+                for part in response.content:
+                    if isinstance(part, dict) and 'text' in part:
+                        text_parts.append(part['text'])
+                    elif isinstance(part, str):
+                        text_parts.append(part)
+                return "".join(text_parts)
+            return str(response.content)
         except openai.APIConnectionError as e:
             logger.error("Could not reach LLM provider. (%s)", e)
             raise
@@ -212,7 +244,10 @@ class LLM:
             
             kwargs = {}
             if max_tokens is not None:
-                kwargs["max_tokens"] = max_tokens
+                if settings.llm_provider.lower() == "gemini":
+                    kwargs["max_output_tokens"] = max_tokens
+                else:
+                    kwargs["max_tokens"] = max_tokens
             if temperature is not None and temperature != self.temperature:
                 client = self.client.bind(temperature=temperature)
             else:
@@ -221,6 +256,12 @@ class LLM:
             for chunk in client.stream(messages, **kwargs):
                 if isinstance(chunk.content, str):
                     yield chunk.content
+                elif isinstance(chunk.content, list):
+                    for part in chunk.content:
+                        if isinstance(part, dict) and 'text' in part:
+                            yield part['text']
+                        elif isinstance(part, str):
+                            yield part
         except openai.APIConnectionError as e:
             logger.error("Could not reach LLM provider during stream. (%s)", e)
             raise

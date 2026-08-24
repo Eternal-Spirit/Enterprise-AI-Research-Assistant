@@ -1,0 +1,62 @@
+[
+  {
+    "id": 1,
+    "question": "What is the difference between AI agents and Agentic AI?",
+    "expected_answer_keywords": ["autonomy", "decision-making", "goal-directed", "reactive", "proactive"],
+    "expected_source_files": ["AI_Agents_vs_Agentic_AI.pdf"]
+  },
+  {
+    "id": 2,
+    "question": "What are the key emerging architectures for LLM-based agents?",
+    "expected_answer_keywords": ["architecture", "planning", "memory", "tool use", "multi-agent"],
+    "expected_source_files": ["Emerging_Agent_Architectures.pdf"]
+  },
+  {
+    "id": 3,
+    "question": "How do self-evolving agents adapt and improve over time?",
+    "expected_answer_keywords": ["self-evolving", "adaptation", "learning", "experience", "feedback"],
+    "expected_source_files": ["survey_of_self_evolving_agents.pdf"]
+  },
+  {
+    "id": 4,
+    "question": "What role does reasoning play in the transition from LLMs to autonomous agents?",
+    "expected_answer_keywords": ["reasoning", "chain-of-thought", "planning", "autonomous", "LLM"],
+    "expected_source_files": ["LLMReasoning_to_Autonomous_Agents.pdf"]
+  },
+  {
+    "id": 5,
+    "question": "What are the main challenges and limitations of current LLM-based agents?",
+    "expected_answer_keywords": ["hallucination", "reliability", "safety", "scalability", "limitations"],
+    "expected_source_files": ["Rise_and_Potential_LLM_Agents.pdf"]
+  },
+  {
+    "id": 6,
+    "question": "How do multi-agent systems coordinate and communicate with each other?",
+    "expected_answer_keywords": ["coordination", "communication", "collaboration", "multi-agent", "protocol"],
+    "expected_source_files": ["Emerging_Agent_Architectures.pdf", "Rise_and_Potential_LLM_Agents.pdf"]
+  },
+  {
+    "id": 7,
+    "question": "What memory mechanisms are used by LLM agents for long-term knowledge retention?",
+    "expected_answer_keywords": ["memory", "long-term", "short-term", "retrieval", "knowledge"],
+    "expected_source_files": ["Rise_and_Potential_LLM_Agents.pdf", "survey_of_self_evolving_agents.pdf"]
+  },
+  {
+    "id": 8,
+    "question": "How does tool use and function calling enhance the capabilities of AI agents?",
+    "expected_answer_keywords": ["tool", "function calling", "API", "external", "capability"],
+    "expected_source_files": ["Rise_and_Potential_LLM_Agents.pdf", "Emerging_Agent_Architectures.pdf"]
+  },
+  {
+    "id": 9,
+    "question": "What are the differences between reactive and proactive agent behaviors?",
+    "expected_answer_keywords": ["reactive", "proactive", "planning", "environment", "behavior"],
+    "expected_source_files": ["AI_Agents_vs_Agentic_AI.pdf", "Rise_and_Potential_LLM_Agents.pdf"]
+  },
+  {
+    "id": 10,
+    "question": "What safety and alignment considerations exist for autonomous AI agents?",
+    "expected_answer_keywords": ["safety", "alignment", "risk", "control", "ethical"],
+    "expected_source_files": ["LLMReasoning_to_Autonomous_Agents.pdf", "survey_of_self_evolving_agents.pdf"]
+  }
+]

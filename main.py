@@ -31,7 +31,9 @@ from app.pipeline.research_pipeline import ResearchPipeline
 from app.rag.ingest import run_ingest
 from app.rag.retrieve import Strategy
 from app.config import settings
+# pyrefly: ignore [missing-import]
 from langchain_core.globals import set_llm_cache
+# pyrefly: ignore [missing-import]
 from langchain_community.cache import SQLiteCache
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")

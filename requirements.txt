@@ -6,6 +6,7 @@ langchain>=0.2.14
 langchain-community>=0.2.12
 langchain-core>=0.2.38
 langchain-openai>=0.1.0
+langchain-google-genai>=1.0.8
 langchain-text-splitters>=0.2.2
 SQLAlchemy>=2.0.0
 

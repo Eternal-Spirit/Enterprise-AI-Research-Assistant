@@ -6,6 +6,10 @@ import ChatInterface from './components/ChatInterface';
 export interface AppSettings {
   llm_provider: string;
   openai_api_key: string;
+  gemini_api_key: string;
+  llm_model: string;
+  embedding_model: string;
+  lm_studio_base_url: string;
   llm_temperature: number;
   planner_temperature: number;
   writer_temperature: number;

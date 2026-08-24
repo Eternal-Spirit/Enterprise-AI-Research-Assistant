@@ -30,6 +30,15 @@ def _env_float(name: str, default: float) -> float:
     return float(val) if val else default
 
 
+def _get_default_llm_model(provider: str) -> str:
+    provider = provider.lower()
+    if provider == "gemini":
+        return "gemini-3.6-flash"
+    elif provider == "openai":
+        return "gpt-4o"
+    return "qwen/qwen3.5-9b"
+
+
 @dataclass
 class Settings:
     # --- Providers ---
@@ -38,6 +47,9 @@ class Settings:
     )
     openai_api_key: str = field(
         default_factory=lambda: os.getenv("OPENAI_API_KEY", "")
+    )
+    gemini_api_key: str = field(
+        default_factory=lambda: os.getenv("GEMINI_API_KEY", "")
     )
 
     # --- LM Studio ---
@@ -48,7 +60,7 @@ class Settings:
         default_factory=lambda: os.getenv("LM_STUDIO_API_KEY", "lm-studio")
     )
     llm_model: str = field(
-        default_factory=lambda: os.getenv("LLM_MODEL", "gpt-4o" if os.getenv("LLM_PROVIDER", "").lower() == "openai" else "qwen/qwen3.5-9b")
+        default_factory=lambda: os.getenv("LLM_MODEL") or _get_default_llm_model(os.getenv("LLM_PROVIDER", "lm_studio"))
     )
     embedding_model: str = field(
         default_factory=lambda: os.getenv("EMBEDDING_MODEL", "text-embedding-3-small" if os.getenv("LLM_PROVIDER", "").lower() == "openai" else "text-embedding-nomic-embed-text-v1.5")
@@ -96,6 +108,11 @@ class Settings:
     # --- M5 agentic loop ---
     max_agent_iterations: int = field(default_factory=lambda: _env_int("MAX_AGENT_ITERATIONS", 3))
 
+    # --- Semantic cache ---
+    semantic_cache_threshold: float = field(
+        default_factory=lambda: _env_float("SEMANTIC_CACHE_THRESHOLD", 0.85)
+    )
+
     # --- LLM generation ---
     llm_temperature: float = field(default_factory=lambda: _env_float("LLM_TEMPERATURE", 0.3))
 
@@ -119,6 +136,10 @@ class Settings:
     @property
     def contextual_chunks_path(self) -> Path:
         return self.cache_dir / "contextual_chunks.json"
+
+    @property
+    def semantic_cache_dir(self) -> Path:
+        return self.cache_dir / "semantic_cache"
 
     @property
     def metadata_path(self) -> Path:
